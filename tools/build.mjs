@@ -26,7 +26,7 @@ try {
 } catch { /* exporting a tarball */ }
 const release = `${pkg.version}-${build}`;
 
-const LOCAL = /^(?:\.{1,2}\/|js\/|css\/|vendor\/|fonts\/|icons\/)/;
+const LOCAL = /^(?:\.{1,2}\/|js\/|css\/|vendor\/|fonts\/|icons\/|sw\.js(?:$|\?))/;
 const SKIP = /^(?:[a-z][a-z0-9+.-]*:|\/\/|\/|#)/i;
 
 const TEXT = new Set(['.html', '.js', '.mjs', '.css', '.webmanifest']);

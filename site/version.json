@@ -1,10 +1,8 @@
 {
-  "version": "2.12.0",
-  "build": "1009f1d",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.12.0",
+  "version": "2.12.1",
+  "build": "77ab230",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.12.1",
   "notes": [
-    "The service worker no longer stores /v1/ responses or /s/ documents, so a revoked share cannot be replayed from Cache Storage and the viewer never serves a stale shell.",
-    "Share fetches carry a per-request nonce and cache: no-store, so an edge cache cannot resurrect expired or deleted ciphertext.",
-    "GitHub Pages is retired: the legacy gh-pages branch and Pages site are gone, and master now requires the CI checks with squash-only merges."
+    "The deploy build now versions the service-worker registration URL (sw.js?v=<release>). An unversioned /sw.js could be served from an old edge cache, leaving the previous worker active after an upgrade and silently keeping that worker's /v1 caching behavior. CI asserts the versioned registration."
   ]
 }
