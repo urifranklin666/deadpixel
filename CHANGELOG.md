@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.12.1
+
+### Fixed
+
+- The deploy build now versions the service-worker registration URL (`sw.js?v=<release>`). An unversioned `/sw.js` could be served from an old edge cache, leaving the previous worker active after an upgrade and silently keeping that worker's `/v1` caching behavior. CI asserts the versioned registration.
+
 ## 2.12.0
 
 ### Fixed

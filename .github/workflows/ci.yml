@@ -85,3 +85,4 @@ jobs:
           grep -q '?v=' dist/index.html
           grep -q '?v=' dist/js/main.js
           grep -q '?v=' dist/sw.js
+          grep -q 'sw.js?v=' dist/js/main.js
