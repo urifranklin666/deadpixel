@@ -6,6 +6,7 @@ import * as UI from './ui.js';
 import { openDpx, loadImageFile, docFromImage, docFromPsd, autosave, loadAutosaves, clearAutosave, deleteAutosave, docFromFiles, setAutosaveReporter, rememberRecentProject, listRecentProjects, fileFromRecentProject, updateRecentProject, forgetRecentProject } from './io.js';
 import { processSignalStack, processSignalStackAsync } from './filters.js';
 import { APP_VERSION } from './version.js';
+import { decryptShare } from './share.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -1057,12 +1058,32 @@ async function boot() {
 
   // boot splash
   const bootEl = $('#boot');
+  const maybeOpenIncomingShare = async () => {
+    const id = new URLSearchParams(location.search).get('share');
+    if (!id) return;
+    const key = location.hash.replace(/^#/, '');
+    if (!key) { app.toast('SHARED TRANSMISSION HAS NO KEY', true); return; }
+    try {
+      app.toast('OPENING SHARED TRANSMISSION…');
+      const response = await fetch('/v1/share/' + id, { cache: 'no-store' });
+      if (!response.ok) throw new Error(response.status === 410 ? 'SHARED TRANSMISSION EXPIRED' : 'SHARED TRANSMISSION GONE');
+      const bytes = await decryptShare(new Uint8Array(await response.arrayBuffer()), key);
+      const doc = await openDpx(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+      app.attachDoc(doc);
+      history.replaceState(null, '', location.pathname);
+      app.toast('SHARED TRANSMISSION OPENED — SAVE YOUR COPY');
+    } catch (error) {
+      app.toast(error?.message || 'SHARED TRANSMISSION COULD NOT OPEN', true);
+    }
+  };
+
   const showApp = () => {
     window.__dpBooted = true;
     bootEl.classList.add('off');
     $('#app').hidden = false;
     app.resizeView();
     if (app._pendingUpdate) offerUpdate(app._pendingUpdate);
+    maybeOpenIncomingShare();
   };
   const skipBoot = sessionStorage.getItem('dp_booted');
   if (skipBoot) showApp();

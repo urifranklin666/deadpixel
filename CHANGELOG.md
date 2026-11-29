@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.9.0
+
+### Added
+
+- The shared-transmission viewer's OPEN DEADPIXEL action now hands the decrypted project straight to the editor, clears the `?share=` query and key fragment from the address bar, and prompts for a local save. Recipients can remix without downloading first.
+
+### Changed
+
+- The share viewer's editor link is built from the current share id and key instead of pointing at the bare app.
+- CI now enforces benchmark budgets through `npm run bench:ci`; the bench job installs Chromium and fails on an order-of-magnitude regression.
+
 ## 2.8.0
 
 ### Added
