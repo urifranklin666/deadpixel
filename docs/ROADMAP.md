@@ -20,7 +20,7 @@ the intent and the order.
 - [x] Cache-busted deploy tree
 - [ ] Split `ui.js`, `tools.js`, and `main.js` into `core/`, `render/`, `io/`,
       `ui/panels/`, `ui/menus/`
-- [ ] Manifest registries for filters, tools, actions, exporters, importers
+- [ ] Manifest registries for filters, tools, actions, exporters, importers (#25)
 - [ ] Command registry with enablement and undo transactions
 - [ ] Worker RPC with typed messages, progress, and cancellation
 - [ ] `.dpx` migration table
@@ -30,12 +30,12 @@ the shell, and the browser suite still passes.
 
 ## Phase 2 — Credibility (next)
 
-- [ ] WebGL2 compositor behind a flag; Canvas2D remains the fallback
+- [ ] WebGL2 compositor behind a flag; Canvas2D remains the fallback (#26)
 - [ ] Dirty-rect/tile invalidation and a texture cache per layer
 - [x] Flattened PSD import/export (8/16-bit RGB/grayscale in, 8-bit RGBA out)
-- [ ] Layered PSD import/export
+- [ ] Layered PSD import/export (#27)
 - [ ] TIFF/AVIF/SVG import; PDF export
-- [ ] 16-bit/float pipeline and ICC color management; CMYK preview
+- [ ] 16-bit/float pipeline and ICC color management; CMYK preview (#28)
 - [x] Batch export: selection PNG, layer ZIP, copy merged
 - [ ] Recorded actions
 - [x] Performance budgets enforced in CI
@@ -58,7 +58,7 @@ Exit: a project can be shared without an account and the server cannot read it.
 
 ## Phase 4 — Ecosystem
 
-- [ ] Versioned plugin SDK (filter/tool/exporter/panel/command)
+- [ ] Versioned plugin SDK (filter/tool/exporter/panel/command) (#29)
 - [ ] Sandboxed worker plugins and a static marketplace index
 - [ ] Scripting console over the command registry
 - [ ] OBS, deadplug broadcast, and PS/Figma bridges

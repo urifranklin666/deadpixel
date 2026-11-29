@@ -140,6 +140,7 @@ test('rate limit and total storage quota are enforced', async () => {
       body: Buffer.alloc(8, 9),
     });
     assert.equal(blocked.status, 429);
+    assert.equal(blocked.headers.get('retry-after'), '3600');
   } finally {
     await limited.close();
   }

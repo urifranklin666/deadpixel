@@ -1,9 +1,10 @@
 {
-  "version": "2.14.0",
-  "build": "9adc855",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.14.0",
+  "version": "2.14.1",
+  "build": "4477ebb",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.14.1",
   "notes": [
-    "Template cards expose COPY LINK, producing a ?template=<id> remix deep link without needing the gallery.",
-    "npm run check:syntax parses every first-party JavaScript module; CI runs it and npm run verify includes it. This catches syntax errors in generators, fixtures, and tools that the test suites never import."
+    "The share API sends Retry-After: 3600 on a rate-limit response, and the unit test asserts it.",
+    "package.json declares Node >= 22 and .nvmrc pins 22 for local and CI work.",
+    "ADRs 0006 (share cache isolation) and 0007 (flattened PSD first) record the last two irreversible decisions."
   ]
 }

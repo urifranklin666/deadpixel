@@ -7,6 +7,8 @@
 | [0003](0003-local-first-encrypted-shares.md) | accepted | share links store AES-GCM ciphertext; key stays in the URL fragment |
 | [0004](0004-manifest-registries.md) | proposed | filters/tools/exporters/commands become manifests behind a plugin API |
 | [0005](0005-gpu-compositor.md) | proposed | WebGL2 compositor with dirty tiles, Canvas2D fallback |
+| [0006](0006-share-cache-isolation.md) | accepted | share routes bypass the service worker/edge caches; versioned `sw.js` |
+| [0007](0007-flattened-psd-first.md) | accepted | flattened PSD first; layered PSD is the follow-up |
 
 Proposed ADRs are direction, not shipped behavior. Accepted ADRs describe code
 that exists and tests that enforce it.
