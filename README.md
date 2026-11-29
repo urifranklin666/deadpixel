@@ -2,7 +2,7 @@
 
 DEADPIXEL is a local-first raster editor for the browser and Windows. It includes layers, selections, brushes, text, filters, configurable multi-snapshot crash recovery, offline PWA support, native Save/Save As where supported, managed recent projects, and a nondestructive Signal Rack with painted masks, module-stage caching, and worker-backed document or per-layer processing.
 
-It can also publish a read-only, client-side-encrypted share link: the browser encrypts the project, the server stores ciphertext, and the key never leaves the URL fragment. Links created on a browser are listed in FILE ▸ Manage Share Links… where they can be copied or revoked.
+It can also publish a read-only, client-side-encrypted share link: the browser encrypts the project, the server stores ciphertext, and the key never leaves the URL fragment. Links created on a browser are listed in FILE ▸ Manage Share Links… where they can be copied or revoked. Six public starters live in FILE ▸ New From Template….
 
 ## Development
 

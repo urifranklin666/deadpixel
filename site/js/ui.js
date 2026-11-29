@@ -388,6 +388,70 @@ async function exportLayersDialog(app) {
   }
 }
 
+/* ---- templates ---- */
+async function openTemplate(app, template) {
+  try {
+    toast('PULLING ' + template.name + '…');
+    const response = await fetch('templates/' + template.file, { cache: 'no-store' });
+    if (!response.ok) throw new Error('TEMPLATE UNAVAILABLE');
+    const doc = await openDpx(await response.arrayBuffer());
+    doc.name = template.name;
+    app.attachDoc(doc);
+    app.toast('TEMPLATE LOADED · ' + template.width + '×' + template.height);
+  } catch (error) {
+    toast(error?.message || 'TEMPLATE FAILED', true);
+  }
+}
+
+async function templateGalleryDialog(app) {
+  let archive;
+  try {
+    const response = await fetch('templates/index.json', { cache: 'no-store' });
+    if (!response.ok) throw new Error('archive unavailable');
+    archive = await response.json();
+  } catch (_) {
+    toast('TEMPLATE ARCHIVE UNREACHABLE', true);
+    return;
+  }
+  const templates = Array.isArray(archive?.templates) ? archive.templates : [];
+  const state = { chosen: null };
+  const picked = await dialog('CONTAMINATED ARCHIVE', (body) => {
+    body.appendChild(el('div', 'dlg-note',
+      'Public starters from the CH.404 archive. Opening one replaces the current document; save first if the session matters.'));
+    if (!templates.length) {
+      body.appendChild(el('div', 'dlg-note', 'The archive is empty. Someone probably unplugged it.'));
+      return state;
+    }
+    const grid = el('div', 'template-grid');
+    for (const template of templates) {
+      const card = el('button', 'template-card');
+      card.type = 'button';
+      const image = el('img');
+      image.src = 'templates/' + template.preview;
+      image.alt = '';
+      image.loading = 'lazy';
+      const name = el('b');
+      name.textContent = template.name;
+      const meta = el('small');
+      meta.textContent = `${template.width}×${template.height} · ${(template.tags || []).join(' / ')}`;
+      const note = el('span', 'template-note');
+      note.textContent = template.description;
+      card.append(image, name, meta, note);
+      card.addEventListener('click', () => {
+        state.chosen = template;
+        document.querySelector('#dialogs .dlg-foot .btn.primary')?.click();
+      });
+      grid.appendChild(card);
+    }
+    body.appendChild(grid);
+    return state;
+  }, [
+    { label: 'Cancel' },
+    { label: 'Open Selected', primary: true, value: (controls) => controls.chosen },
+  ]);
+  if (picked) openTemplate(app, picked);
+}
+
 /* ---- share ---- */
 async function shareDialog(app) {
   const D = app.doc;
@@ -642,6 +706,7 @@ export function buildCommands(app) {
   const needDoc = (fn) => () => { if (app.doc) fn(); };
   const cmds = {
     'file.new': { label: 'New…', key: 'Ctrl+Alt+N', run: () => newDocDialog(app) },
+    'file.templates': { label: 'New From Template…', key: null, run: () => { templateGalleryDialog(app); } },
     'file.open': { label: 'Open… (.dpx / image)', key: 'Ctrl+O', run: () => app.openFilePicker(false) },
     'file.place': { label: 'Import As Layer…', key: null, run: needDoc(() => app.openFilePicker(true)) },
     'file.save': { label: 'Save Project', key: 'Ctrl+S', run: needDoc(async () => {
@@ -800,7 +865,7 @@ export function buildCommands(app) {
 }
 
 const MENU_LAYOUT = [
-  ['FILE', ['file.new', 'file.open', 'file.place', null, 'file.save', 'file.saveas', 'file.share', 'file.shares', null, 'file.export.png', 'file.export.jpeg', 'file.export.webp', null, 'file.export.selpng', 'file.export.layers', null, 'file.windows']],
+  ['FILE', ['file.new', 'file.templates', 'file.open', 'file.place', null, 'file.save', 'file.saveas', 'file.share', 'file.shares', null, 'file.export.png', 'file.export.jpeg', 'file.export.webp', null, 'file.export.selpng', 'file.export.layers', null, 'file.windows']],
   ['EDIT', ['edit.undo', 'edit.redo', null, 'edit.fill', 'edit.clear', 'edit.copymerged', null, 'edit.transform']],
   ['IMAGE', ['image.size', 'image.canvas', 'image.cropsel', null,
     { sub: 'ADJUSTMENTS', items: () => FILTERS.filter(f => f.group === 'adjust').map(f => 'fx.' + f.id) },
@@ -1058,6 +1123,7 @@ export function bindLaunchBay(app) {
   if (!bay) return;
   bay.querySelector('[data-launch="open"]').addEventListener('click', () => app.openFilePicker(false));
   bay.querySelector('[data-launch="new"]').addEventListener('click', () => newDocDialog(app));
+  bay.querySelector('[data-launch="templates"]').addEventListener('click', () => { templateGalleryDialog(app); });
   bay.querySelectorAll('[data-sample]').forEach(b => b.addEventListener('click', () => app.openSample(b.dataset.sample)));
 }
 export function reflectTool(app) {

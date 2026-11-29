@@ -92,6 +92,18 @@ including the delete token, so `FILE ▸ Manage Share Links…` can copy or revo
 them. A link created on another browser cannot be revoked locally; it still
 expires.
 
+## Templates
+
+`site/templates/index.json` lists public starters with dimensions, tags, a
+preview PNG, and a `.dpx`. `FILE ▸ New From Template…` (and the launch bay)
+fetches the archive, renders a card grid, and opens the selected `.dpx` through
+the normal validated reader. Templates are ordinary projects, not special
+cases.
+
+`tools/make-templates.mjs` drives the editor in Chromium and writes the `.dpx`,
+the flattened preview, and the index, so the archive can be regenerated from the
+same code users run.
+
 ## Delivery
 
 `package.json` is the version source. `tools/version.mjs` writes

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.6.0
+
+### Added
+
+- Contaminated archive: six public `.dpx` starters with previews — Midnight Broadcast, Xerox Gospel, Signal Lost, Poster 18×24, Story 1080×1920, and Sticker Sheet.
+- FILE ▸ New From Template… and a TEMPLATES launch-bay action open the archive grid; selecting a card replaces the document with the starter.
+- `tools/make-templates.mjs` regenerates the `.dpx` files, previews, and `index.json` from the editor itself.
+
+### Changed
+
+- The launch-bay primary actions wrap so the third action fits narrower screens.
+- The template archive is served from `site/templates/` and cached on demand; it is not precached into the service worker shell.
+
 ## 2.5.0
 
 ### Added

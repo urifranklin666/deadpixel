@@ -46,7 +46,8 @@ round trip that preserves groups, masks, and text.
 - [x] Client-side-encrypted share links (AES-GCM key in the URL fragment)
 - [x] Sandboxed view-only share page
 - [x] Local share ledger with copy and revoke
-- [ ] Template gallery with "Remix" deep links
+- [x] Template gallery with six public starters
+- [ ] Remix deep links for templates
 - [x] TTL, quotas, rate limits, and cleanup for the share service
 - [x] Cloudflare Tunnel + cache in front of the R630 origin
 

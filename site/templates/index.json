@@ -1,0 +1,88 @@
+{
+  "templates": [
+    {
+      "id": "midnight-broadcast",
+      "name": "MIDNIGHT BROADCAST",
+      "description": "The flagship bumper: condensed type, a red rule, and a watch instruction.",
+      "tags": [
+        "broadcast",
+        "bumper",
+        "type"
+      ],
+      "width": 1280,
+      "height": 800,
+      "file": "midnight-broadcast.dpx",
+      "preview": "midnight-broadcast.png"
+    },
+    {
+      "id": "xerox-gospel",
+      "name": "XEROX GOSPEL",
+      "description": "A photocopied sermon with a red gutter. High contrast, low mercy.",
+      "tags": [
+        "print",
+        "xerox",
+        "type"
+      ],
+      "width": 1280,
+      "height": 800,
+      "file": "xerox-gospel.dpx",
+      "preview": "xerox-gospel.png"
+    },
+    {
+      "id": "signal-lost",
+      "name": "SIGNAL LOST",
+      "description": "Corrupted transmission card. Use it for outage stings and dead-air slates.",
+      "tags": [
+        "broadcast",
+        "glitch",
+        "slate"
+      ],
+      "width": 1280,
+      "height": 800,
+      "file": "signal-lost.dpx",
+      "preview": "signal-lost.png"
+    },
+    {
+      "id": "poster-18x24",
+      "name": "POSTER 18×24",
+      "description": "3600×5400 print canvas with trim-safe red rails and a baseline grid.",
+      "tags": [
+        "print",
+        "poster",
+        "canvas"
+      ],
+      "width": 3600,
+      "height": 5400,
+      "file": "poster-18x24.dpx",
+      "preview": "poster-18x24.png"
+    },
+    {
+      "id": "story-1080x1920",
+      "name": "STORY 1080×1920",
+      "description": "Vertical social canvas with a lower-third safe zone and red tick marks.",
+      "tags": [
+        "social",
+        "vertical",
+        "canvas"
+      ],
+      "width": 1080,
+      "height": 1920,
+      "file": "story-1080x1920.dpx",
+      "preview": "story-1080x1920.png"
+    },
+    {
+      "id": "sticker-sheet",
+      "name": "STICKER SHEET",
+      "description": "2048×2048 cut grid for stamps, patches, and other merch crimes.",
+      "tags": [
+        "print",
+        "sheet",
+        "canvas"
+      ],
+      "width": 2048,
+      "height": 2048,
+      "file": "sticker-sheet.dpx",
+      "preview": "sticker-sheet.png"
+    }
+  ]
+}

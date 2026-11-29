@@ -1,11 +1,12 @@
 {
-  "version": "2.5.0",
-  "build": "aff471e",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.5.0",
+  "version": "2.6.0",
+  "build": "588f76e",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.6.0",
   "notes": [
-    "Share ledger: FILE ▸ Manage Share Links… lists links created on this browser with copy and revoke actions. Delete tokens stay in local storage; links created elsewhere still expire but cannot be revoked here.",
-    "Share revocation uses the X-Delete-Token returned at creation; revoked ids are removed from the ledger and the ciphertext is deleted server-side.",
-    "The local development server's CSP now allows the update endpoint, so 127.0.0.1 sessions no longer log a blocked version.json request.",
-    "The share service unit alerts through discord-failure-notify@ on failure, and the deploy runner was restarted after gaining the deadpixel-share group so synced files stay readable by the service."
+    "Contaminated archive: six public .dpx starters with previews — Midnight Broadcast, Xerox Gospel, Signal Lost, Poster 18×24, Story 1080×1920, and Sticker Sheet.",
+    "FILE ▸ New From Template… and a TEMPLATES launch-bay action open the archive grid; selecting a card replaces the document with the starter.",
+    "tools/make-templates.mjs regenerates the .dpx files, previews, and index.json from the editor itself.",
+    "The launch-bay primary actions wrap so the third action fits narrower screens.",
+    "The template archive is served from site/templates/ and cached on demand; it is not precached into the service worker shell."
   ]
 }

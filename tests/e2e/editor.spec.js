@@ -1312,3 +1312,12 @@ test('the shared-transmission viewer decrypts and renders a read-only copy', asy
   await page.reload();
   await expect(page.locator('#share-title')).toHaveText('KEY REJECTED');
 });
+
+test('the template archive opens a starter without leaving the editor', async ({ page }) => {
+  await page.evaluate(() => window.deadpixel.cmd['file.templates'].run());
+  await expect(page.locator('.template-card')).toHaveCount(6);
+  await page.locator('.template-card').first().click();
+  await expect(page.locator('#doc-title')).toContainText('MIDNIGHT BROADCAST');
+  await expect.poll(() => page.evaluate(() => window.deadpixel.doc.width)).toBe(1280);
+  await expect.poll(() => page.evaluate(() => window.deadpixel.doc.height)).toBe(800);
+});
