@@ -46,6 +46,9 @@ rate-limited per client IP (30/hour by default) using `CF-Connecting-IP`.
    `systemctl reload nginx`
 6. allow the deploy runner to restart the unit:
    `deadpixel-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart deadpixel-share`
+7. install `deploy/deadpixel-share-health` in `/usr/local/bin` and the
+   `.service`/`.timer` in `/etc/systemd/system`, then
+   `systemctl enable --now deadpixel-share-health.timer`
 
 The release workflow syncs `server/share/` into `/opt/deadpixel-share` and
 restarts the unit after the site deploy.

@@ -59,6 +59,9 @@ self-hosted `deadpixel` runner. The same job syncs `server/share/` into
 `/v1/` to it and serves `/s/<id>` from `share.html`. Pull requests and `master`
 run CI only.
 
+Host, runner, header, monitoring, and rollback details live in
+[`docs/OPERATIONS.md`](docs/OPERATIONS.md).
+
 
 ## Project format
 
