@@ -1,10 +1,8 @@
 {
-  "version": "2.14.1",
-  "build": "4477ebb",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.14.1",
+  "version": "2.15.0",
+  "build": "a0fed02",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.15.0",
   "notes": [
-    "The share API sends Retry-After: 3600 on a rate-limit response, and the unit test asserts it.",
-    "package.json declares Node >= 22 and .nvmrc pins 22 for local and CI work.",
-    "ADRs 0006 (share cache isolation) and 0007 (flattened PSD first) record the last two irreversible decisions."
+    "The command deck marks document-only directives as NEEDS DOCUMENT when no file is open and refuses to run them with an explicit toast instead of silently doing nothing. Help, open, template, and share-ledger commands stay available."
   ]
 }

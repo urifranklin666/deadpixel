@@ -905,3 +905,7 @@ body.share-error #share-title { color: var(--accent); }
   padding: 6px 9px; font: 9px/1 var(--mono); letter-spacing: .12em; cursor: pointer;
 }
 .template-link:hover { color: var(--accent); border-color: var(--accent); }
+
+.palette-item.off { opacity: .46; }
+.palette-item.off .p-group { color: #a35a55; }
+.palette-item.off .p-key { color: #5f5f5f; }

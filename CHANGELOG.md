@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.15.0
+
+### Changed
+
+- The command deck marks document-only directives as NEEDS DOCUMENT when no file is open and refuses to run them with an explicit toast instead of silently doing nothing. Help, open, template, and share-ledger commands stay available.
+
 ## 2.14.1
 
 ### Changed
