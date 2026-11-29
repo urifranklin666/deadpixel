@@ -4,7 +4,7 @@ As of 2026-11-29.
 
 ## Release
 
-- Version **2.15.0** (`package.json`), tagged and deployed.
+- Version **2.18.0** (`package.json`), tagged and deployed.
 - Windows installer asset published with each tag.
 - Live: <https://deadpixel.deadplug.digital>
 - Update manifest: <https://deadpixel.deadplug.digital/version.json>
@@ -22,6 +22,7 @@ As of 2026-11-29.
 | PSD | flattened import (8/16-bit RGB/grayscale, raw/RLE) and flattened export |
 | Sharing | AES-GCM links, ciphertext-only service, TTL/quota/rate limits, revoke ledger, viewer, editor handoff |
 | Templates | six public starters, previews, gallery, `?template=<id>` links |
+| Extension points | validated registries for filters/tools/actions/exporters/importers; command metadata; v1→v4 `.dpx` migrations |
 | Ops | share health timer, Discord failure alerts, operations runbook, monitoring |
 | Quality | 72 unit tests, 57 browser tests, syntax gate, performance budgets |
 
