@@ -23,7 +23,7 @@ As of 2026-11-29.
 | Sharing | AES-GCM links, ciphertext-only service, TTL/quota/rate limits, revoke ledger, viewer, editor handoff |
 | Templates | six public starters, previews, gallery, `?template=<id>` links |
 | Ops | share health timer, Discord failure alerts, operations runbook, monitoring |
-| Quality | 69 unit tests, 56 browser tests, syntax gate, performance budgets |
+| Quality | 71 unit tests, 56 browser tests, syntax gate, performance budgets |
 
 ## Known limits
 
@@ -31,7 +31,7 @@ As of 2026-11-29.
   are rejected with explicit messages (#27).
 - Working space is 8-bit sRGB; no ICC profiles, soft proof, or CMYK (#28).
 - The compositor is Canvas2D; no GPU path yet (#26).
-- Extension points are code arrays, not a public plugin API (#25, #29).
+- Extension points are validated registries but still code-defined; no public plugin API (#25, #29).
 - Template deep links open local starters; there is no server-side template
   registry.
 - Share blobs are ephemeral and deliberately not backed up; a lost fragment key

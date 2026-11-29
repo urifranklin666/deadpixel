@@ -5,6 +5,7 @@ import { TOOLS, toolById, transformTool } from './tools.js';
 import * as UI from './ui.js';
 import { openDpx, loadImageFile, docFromImage, docFromPsd, autosave, loadAutosaves, clearAutosave, deleteAutosave, docFromFiles, setAutosaveReporter, rememberRecentProject, listRecentProjects, fileFromRecentProject, updateRecentProject, forgetRecentProject } from './io.js';
 import { processSignalStack, processSignalStackAsync } from './filters.js';
+import { importerFor, importAccept } from './formats.js';
 import { APP_VERSION } from './version.js';
 import { decryptShare } from './share.js';
 
@@ -624,7 +625,7 @@ class App {
     }
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.dpx,.psd,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml,image/vnd.adobe.photoshop';
+    input.accept = importAccept();
     input.addEventListener('change', () => {
       if (input.files[0]) this.openFile(input.files[0], asLayer);
     });
@@ -632,7 +633,8 @@ class App {
   }
   async openFile(file, asLayer = false, handle = null) {
     try {
-      if (file.name.toLowerCase().endsWith('.dpx')) {
+      const importKind = importerFor(file.name)?.id;
+      if (importKind === 'dpx') {
         const doc = await openDpx(await file.arrayBuffer());
         doc.name = file.name.replace(/\.dpx$/i, '').toUpperCase();
         doc._fileHandle = handle;
@@ -641,7 +643,7 @@ class App {
         this.toast('PROJECT LOADED: ' + doc.name);
         return;
       }
-      if (file.name.toLowerCase().endsWith('.psd')) {
+      if (importKind === 'psd') {
         const imported = docFromPsd(await file.arrayBuffer(), file.name.replace(/\.psd$/i, '').toUpperCase());
         if (asLayer && this.doc) {
           const D = this.doc;

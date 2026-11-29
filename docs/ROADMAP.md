@@ -21,7 +21,7 @@ the intent and the order.
 - [ ] Split `ui.js`, `tools.js`, and `main.js` into `core/`, `render/`, `io/`,
       `ui/panels/`, `ui/menus/`
 - [x] Registry + manifests for filters, tools, actions, and commands (#25)
-- [ ] Exporter/importer manifests (#25)
+- [x] Exporter/importer manifests (#25)
 - [x] `register*` APIs with duplicate-id validation (#25)
 - [x] Command registry with `requiresDoc` (#25)
 - [ ] Enablement rules and undo transactions (#25)

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.17.0
+
+### Changed
+
+- Exporters and importers are manifests in `site/js/formats.js`. Export commands, the export dialog (quality, extension, note), and the file-picker accept list now derive from those registries instead of hardcoded lists.
+- `formats.js` joins the service-worker shell.
+
+### Internal
+
+- Unit coverage for exporter encoders, importer extension resolution, and the generated accept list.
+
 ## 2.16.0
 
 ### Changed
