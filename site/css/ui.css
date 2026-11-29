@@ -297,7 +297,7 @@ option { background: var(--input); color: var(--ink); }
 #launch-bay h1 { margin-top: 12px; color: var(--ink); font: 900 clamp(5rem, 12vw, 12rem)/.66 var(--brand); letter-spacing: -.045em; }
 #launch-bay h1 em { color: var(--accent); font-style: normal; -webkit-text-stroke: 2px var(--ink); text-shadow: 8px 8px 0 var(--ink); }
 .launch-deck { max-width: 540px; margin-top: 34px; color: var(--ink-dim); font-size: 13px; }
-.launch-primary { display: flex; gap: 14px; margin-top: 28px; }
+.launch-primary { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 28px; }
 .launch-primary button {
   min-width: 220px; padding: 15px 18px; border: 2px solid var(--ink); background: var(--ink); color: #191919;
   text-align: left; cursor: pointer; box-shadow: 7px 7px 0 rgba(255, 52, 40, .5);
@@ -879,3 +879,22 @@ body.share-error #share-title { color: var(--accent); }
 .share-info small { font: 10px/1.4 var(--mono); color: var(--ink-dim); }
 .share-actions { display: flex; gap: 6px; flex: none; }
 .share-actions .btn { padding: 5px 10px; }
+
+/* contaminated archive */
+.template-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+}
+.template-card {
+  display: flex; flex-direction: column; gap: 6px; padding: 9px;
+  border: 1px solid #333; background: #191919; color: var(--ink);
+  text-align: left; cursor: pointer;
+}
+.template-card img {
+  width: 100%; height: 118px; object-fit: cover; display: block;
+  border: 1px solid #2a2a2a; background: #0d0d0d;
+}
+.template-card b { font: 800 12px/1.2 var(--ui); letter-spacing: .05em; color: var(--osd-white); }
+.template-card small { font: 9.5px/1.4 var(--mono); color: var(--accent); letter-spacing: .08em; }
+.template-card .template-note { font-size: 10.5px; line-height: 1.45; color: var(--ink-dim); }
+.template-card:hover { border-color: var(--accent); }
+@media (max-width: 620px) { .template-grid { grid-template-columns: 1fr; } }
