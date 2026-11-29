@@ -122,10 +122,12 @@ uses network-first navigation and cache-first immutable assets.
 
 ## Extension points
 
-Filters, tools, and actions register through `createRegistry()` in
-`site/js/registry.js`: manifests are validated and duplicate ids fail at module
-load. Commands use a keyed registry created per app; each command carries
-`requiresDoc`, which the command deck uses instead of guessing from its id.
+Filters, tools, actions, exporters, and importers register through
+`createRegistry()` in `site/js/registry.js`: manifests are validated and
+duplicate ids fail at module load. Commands use a keyed registry created per
+app; each command carries `requiresDoc`, which the command deck uses instead of
+guessing from its id. Export commands and the export dialog read
+`exporterRegistry`; the file picker accept list reads `importerRegistry`.
 
 Built-ins still live in `filters.js`, `tools.js`, and `ui.js`. Splitting those
 files, adding exporter/importer manifests, and exposing a sandboxed plugin API

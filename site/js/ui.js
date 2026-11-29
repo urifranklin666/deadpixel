@@ -4,10 +4,11 @@ import { BLEND_MODES, Selection, hexToRgb, rgbToHex, hsvToRgb, rgbToHsv, clamp, 
 import { TOOLS, toolById, iconSvg } from './tools.js';
 import { BRUSH_PRESETS, renderTip, STAMPS, renderStamp } from './brushes.js';
 import { FILTERS, filterById, defaultParams, applyFilterToLayer, applyFilterToLayerAsync, processFilterPixelsAsync, BUILTIN_ACTIONS, seeded, processingStats } from './filters.js';
-import { saveProjectFile, saveDpx, openDpx, exportDoc, exportLayersZip, copyMergedToClipboard, downloadBlob, loadImageFile, docFromImage } from './io.js';
+import { saveProjectFile, saveDpx, openDpx, exportLayersZip, copyMergedToClipboard, downloadBlob } from './io.js';
 import { SHARE_MAX_BYTES, SHARE_TTL_HOURS, encryptShare, uploadShare, shareLink, rememberShare, listShares, revokeShare } from './share.js';
 import { APP_VERSION, BUILD_ID, INSTALLER_URL, RELEASE_URL, UPDATE_ENDPOINT } from './version.js';
 import { createRegistry } from './registry.js';
+import { exporterRegistry } from './formats.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 export { APP_VERSION } from './version.js';
@@ -335,7 +336,9 @@ async function adjustmentLayerDialog(app, layer) {
 /* ---- export ---- */
 async function exportDialog(app, format, rect = null) {
   const D = app.doc;
-  const res = await dialog('EXPORT ' + format.toUpperCase() + (rect ? ' SELECTION' : ''), (body) => {
+  const exporter = exporterRegistry.get(format);
+  if (!exporter) { toast('UNKNOWN EXPORT FORMAT', true); return; }
+  const res = await dialog('EXPORT ' + exporter.name + (rect ? ' SELECTION' : ''), (body) => {
     const name = el('input'); name.type = 'text';
     name.value = (D.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'deadpixel') + (rect ? '-selection' : '');
     body.appendChild(row('Filename', name));
@@ -347,7 +350,7 @@ async function exportDialog(app, format, rect = null) {
     }
     body.appendChild(row('Scale', scale));
     let q = null;
-    if (format === 'jpeg' || format === 'webp') {
+    if (exporter.quality) {
       q = el('input'); q.type = 'range'; q.min = 10; q.max = 100; q.value = 92; q.className = 'grow';
       const qv = el('span', 'opt-val', '92');
       q.addEventListener('input', () => qv.textContent = q.value);
@@ -357,17 +360,16 @@ async function exportDialog(app, format, rect = null) {
       body.appendChild(r);
     }
     body.appendChild(el('div', 'dlg-note',
-      `${rect ? String(rect.w) + '×' + String(rect.h) + 'px selection from ' : ''}${D.width}×${D.height}px, ${format === 'psd' ? 'flattened 8-bit RGBA composite' : 'flattened' + (format === 'jpeg' ? ' on white' : '')}`));
+      `${rect ? String(rect.w) + '×' + String(rect.h) + 'px selection from ' : ''}${D.width}×${D.height}px, ${exporter.note || 'flattened'}`));
     return { name, q, scale };
   }, [
     { label: 'Cancel' },
     { label: 'Export', primary: true, value: (c) => ({ name: c.name.value || 'deadpixel', q: c.q ? parseInt(c.q.value) / 100 : .92, scale: parseInt(c.scale.value, 10) }) },
   ]);
   if (res) {
-    const blob = await exportDoc(D, format, res.q, rect, res.scale);
-    const ext = format === 'jpeg' ? 'jpg' : format;
-    downloadBlob(blob, res.name + '.' + ext);
-    toast('EXPORTED ' + res.name + '.' + ext);
+    const blob = await exporter.encode(D, { quality: res.q, rect, scale: res.scale });
+    downloadBlob(blob, res.name + '.' + exporter.extension);
+    toast('EXPORTED ' + res.name + '.' + exporter.extension);
   }
 }
 
@@ -772,10 +774,7 @@ export function buildCommands(app) {
     })},
     'file.share': { label: 'Share Link…', key: null, run: needDoc(() => shareDialog(app)) },
     'file.shares': { label: 'Manage Share Links…', key: null, run: () => { shareLedgerDialog(app); } },
-    'file.export.png': { label: 'Export PNG…', key: 'Ctrl+Shift+E', run: needDoc(() => exportDialog(app, 'png')) },
-    'file.export.jpeg': { label: 'Export JPEG…', key: null, run: needDoc(() => exportDialog(app, 'jpeg')) },
-    'file.export.webp': { label: 'Export WebP…', key: null, run: needDoc(() => exportDialog(app, 'webp')) },
-    'file.export.psd': { label: 'Export PSD…', key: null, run: needDoc(() => exportDialog(app, 'psd')) },
+    // exporters are registered in io.js and become commands below
     'file.export.selpng': { label: 'Export Selection (PNG)…', key: null, run: needDoc(() => {
       const b = D().selection?.bounds;
       if (!b) { app.toast('NOTHING SELECTED', true); return; }
@@ -900,6 +899,14 @@ export function buildCommands(app) {
   // adjustments + filters as commands
   for (const f of FILTERS) {
     cmds['fx.' + f.id] = { label: f.name + (f.params.length ? '…' : ''), key: null, run: needDoc(() => filterDialog(app, f.id)) };
+  }
+  // exporters as commands
+  for (const exporter of exporterRegistry.items) {
+    cmds['file.export.' + exporter.id] = {
+      label: exporter.commandLabel + '…',
+      key: exporter.key || null,
+      run: needDoc(() => exportDialog(app, exporter.id)),
+    };
   }
   // built-in Signal Rack presets
   for (const action of BUILTIN_ACTIONS) {

@@ -6,6 +6,7 @@
 import { Doc, Layer, TextLayer, GroupLayer, AdjustLayer, makeCanvas } from './engine.js';
 import { flattenLayers, MAX_TREE_DEPTH } from './layer-tree.js';
 import { parsePsd, encodePsd } from './psd.js';
+import { exporterRegistry, importerRegistry } from './formats.js';
 
 const FORMAT_VERSION = 4;
 const MAX_DIMENSION = 32768;
@@ -689,3 +690,54 @@ export async function clearAutosave() {
     d.close();
   } catch (e) { /* ignore */ }
 }
+
+
+/* ---- format manifests ---------------------------------------------------
+   Registered after the codecs so the UI can build commands, dialogs, and
+   picker filters from the same list. */
+exporterRegistry.register({
+  id: 'png', name: 'PNG', commandLabel: 'Export PNG', key: 'Ctrl+Shift+E',
+  extension: 'png', mime: 'image/png', quality: false, note: 'flattened',
+  encode: (doc, { quality, rect, scale }) => exportDoc(doc, 'png', quality, rect, scale),
+});
+exporterRegistry.register({
+  id: 'jpeg', name: 'JPEG', commandLabel: 'Export JPEG',
+  extension: 'jpg', mime: 'image/jpeg', quality: true, note: 'flattened on white',
+  encode: (doc, { quality, rect, scale }) => exportDoc(doc, 'jpeg', quality, rect, scale),
+});
+exporterRegistry.register({
+  id: 'webp', name: 'WebP', commandLabel: 'Export WebP',
+  extension: 'webp', mime: 'image/webp', quality: true, note: 'flattened',
+  encode: (doc, { quality, rect, scale }) => exportDoc(doc, 'webp', quality, rect, scale),
+});
+exporterRegistry.register({
+  id: 'psd', name: 'PSD', commandLabel: 'Export PSD',
+  extension: 'psd', mime: 'image/vnd.adobe.photoshop', quality: false,
+  note: 'flattened 8-bit RGBA composite',
+  encode: (doc, { quality, rect, scale }) => exportDoc(doc, 'psd', quality, rect, scale),
+});
+
+importerRegistry.register({
+  id: 'dpx', label: 'DEADPIXEL project', extensions: ['.dpx'], accept: 'application/zip',
+});
+importerRegistry.register({
+  id: 'psd', label: 'Photoshop', extensions: ['.psd'], accept: 'image/vnd.adobe.photoshop',
+});
+importerRegistry.register({
+  id: 'png', label: 'PNG', extensions: ['.png'], accept: 'image/png',
+});
+importerRegistry.register({
+  id: 'jpeg', label: 'JPEG', extensions: ['.jpg', '.jpeg'], accept: 'image/jpeg',
+});
+importerRegistry.register({
+  id: 'webp', label: 'WebP', extensions: ['.webp'], accept: 'image/webp',
+});
+importerRegistry.register({
+  id: 'gif', label: 'GIF', extensions: ['.gif'], accept: 'image/gif',
+});
+importerRegistry.register({
+  id: 'bmp', label: 'BMP', extensions: ['.bmp'], accept: 'image/bmp',
+});
+importerRegistry.register({
+  id: 'svg', label: 'SVG', extensions: ['.svg'], accept: 'image/svg+xml',
+});
