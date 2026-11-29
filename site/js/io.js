@@ -424,11 +424,58 @@ export async function openDpx(arrayBuffer) {
 }
 
 /* ---- export ---- */
-export function exportDoc(doc, format = 'png', quality = .92) {
+export function exportDoc(doc, format = 'png', quality = .92, rect = null) {
   const mime = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' }[format];
   const bg = format === 'jpeg' ? '#ffffff' : null;
-  const canvas = doc.flattenedCanvas(bg);
+  const full = doc.flattenedCanvas(bg);
+  if (!rect) return new Promise((resolve) => full.toBlob(resolve, mime, quality));
+  const x = Math.max(0, Math.min(doc.width - 1, Math.round(rect.x)));
+  const y = Math.max(0, Math.min(doc.height - 1, Math.round(rect.y)));
+  const w = Math.max(1, Math.min(doc.width - x, Math.round(rect.w)));
+  const h = Math.max(1, Math.min(doc.height - y, Math.round(rect.h)));
+  const canvas = makeCanvas(w, h);
+  canvas.getContext('2d').drawImage(full, x, y, w, h, 0, 0, w, h);
   return new Promise((resolve) => canvas.toBlob(resolve, mime, quality));
+}
+
+/* Every visible raster/text leaf as its own PNG in a zip. Blend mode, opacity,
+   clipping, and document-level effects are not baked; use Export PNG for the
+   composited result. */
+export async function exportLayersZip(doc, { visibleOnly = true } = {}) {
+  const leaves = flattenLayers(doc.layers).filter((layer) =>
+    layer.type !== 'group' && layer.type !== 'adjust' && (!visibleOnly || layer.visible));
+  if (!leaves.length) throw new Error('NO EXPORTABLE LAYERS');
+  const files = {};
+  const used = new Set();
+  for (const [index, layer] of leaves.entries()) {
+    const canvas = makeCanvas(doc.width, doc.height);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(layer.canvas, 0, 0);
+    if (layer.mask && layer.maskEnabled) {
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.drawImage(layer.mask, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    let base = String(layer.name || 'layer-' + (index + 1))
+      .toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'layer-' + (index + 1);
+    let name = base, suffix = 2;
+    while (used.has(name)) name = base + '-' + (suffix++);
+    used.add(name);
+    files[String(index + 1).padStart(2, '0') + '-' + name + '.png'] = await canvasToPngBytesAsync(canvas);
+  }
+  const zipped = await zipFilesAsync(files);
+  return new Blob([zipped], { type: 'application/zip' });
+}
+
+/* Copy the composited frame as PNG. Requires a secure context (hosted or the
+   desktop shell); the caller surfaces the failure. */
+export async function copyMergedToClipboard(doc) {
+  if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+    throw new Error('CLIPBOARD IMAGES ARE NOT AVAILABLE IN THIS BROWSER');
+  }
+  const canvas = doc.flattenedCanvas(null);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
 }
 
 export function downloadBlob(blob, filename) {

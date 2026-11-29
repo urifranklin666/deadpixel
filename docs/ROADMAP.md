@@ -34,7 +34,8 @@ the shell, and the browser suite still passes.
 - [ ] Dirty-rect/tile invalidation and a texture cache per layer
 - [ ] PSD import/export; TIFF/AVIF/SVG import; PDF export
 - [ ] 16-bit/float pipeline and ICC color management; CMYK preview
-- [ ] Batch export and recorded actions
+- [x] Batch export: selection PNG, layer ZIP, copy merged
+- [ ] Recorded actions
 - [ ] Performance budgets enforced in CI
 
 Exit: 4K/8-layer cached composite under 16 ms, full under 100 ms, and a PSD

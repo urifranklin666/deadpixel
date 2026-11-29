@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.3.0
+
+### Added
+
+- EXPORT SELECTION (PNG): crops the flattened document to the active selection instead of exporting the whole canvas.
+- EXPORT LAYERS AS ZIP: every visible raster/text layer becomes an individual PNG inside one archive, with masks applied. Blend modes, opacity, clipping, and document effects are called out in the dialog because they need Flatten/Export PNG to bake.
+- Copy Merged (Ctrl+Shift+C): puts the composited frame on the clipboard as PNG.
+
+### Changed
+
+- Electron 45.5 and electron-builder 26.18 (Chromium 156) for the Windows shell; Playwright 1.65 for the browser suite.
+- GitHub Actions moved to checkout/setup-node 7, upload-artifact 7, and download-artifact 8.
+
 ## 2.2.0
 
 ### Added
