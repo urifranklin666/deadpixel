@@ -1,0 +1,7 @@
+[Unit]
+Description=DEADPIXEL share health check
+After=deadpixel-share.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/deadpixel-share-health

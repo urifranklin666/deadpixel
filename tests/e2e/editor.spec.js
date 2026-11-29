@@ -1309,6 +1309,15 @@ test('the shared-transmission viewer decrypts and renders a read-only copy', asy
   expect(drawn.height).toBeGreaterThan(0);
   await expect(page.locator('#share-download')).toBeVisible();
 
+  await page.getByRole('link', { name: 'OPEN DEADPIXEL' }).click();
+  await expect(page.locator('#app')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.deadpixel?.doc?.name)).toBe('LIVE SHARE');
+  expect(page.url()).not.toContain('#');
+
+  await page.evaluate(async () => {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(registrations.map((registration) => registration.unregister()));
+  });
   await page.goto('/s/' + id + '#' + data.key.slice(0, 20) + 'A');
   await page.reload();
   await expect(page.locator('#share-title')).toHaveText('KEY REJECTED');

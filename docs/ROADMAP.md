@@ -49,6 +49,7 @@ round trip that preserves groups, masks, and text.
 - [x] Sandboxed view-only share page
 - [x] Local share ledger with copy and revoke
 - [x] Template gallery with six public starters
+- [x] Share viewer handoff into the editor (remix without a download)
 - [ ] Remix deep links for templates
 - [x] TTL, quotas, rate limits, and cleanup for the share service
 - [x] Cloudflare Tunnel + cache in front of the R630 origin

@@ -84,7 +84,9 @@ and expiry; the link is `/s/<id>#<key>`. The fragment key is never sent.
 
 `/s/<id>` is served by the static viewer (`share.html`), which fetches
 `/v1/share/<id>`, decrypts, calls `openDpx`, and paints the flattened frame. The
-`.dpx` download is offered for local editing. The server (`server/share/`)
+`.dpx` download is offered for local editing, and OPEN DEADPIXEL hands the
+decrypted bytes to the editor through `/?share=<id>#<key>`; the editor clears the
+query and fragment after opening. The server (`server/share/`)
 stores only ciphertext, a hash, an expiry, and a hashed delete token; it sweeps
 expired blobs every ten minutes and rate-limits uploads by client IP.
 

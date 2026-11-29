@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the DEADPIXEL share service every five minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=deadpixel-share-health.service
+
+[Install]
+WantedBy=timers.target

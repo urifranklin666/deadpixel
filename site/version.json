@@ -1,10 +1,10 @@
 {
-  "version": "2.8.0",
-  "build": "d5c398f",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.8.0",
+  "version": "2.9.0",
+  "build": "53b2b82",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.9.0",
   "notes": [
-    "PSD export: a flattened 8-bit RGBA Photoshop file (version 1, raw image data), including the cropped region when exporting a selection. FILE ▸ Export PSD….",
-    "encodePsd in site/js/psd.js; the unit suite round-trips encoded pixels through the reader.",
-    "The export dialog omits the quality slider for PSD and states that it writes a flattened composite rather than a layer tree."
+    "The shared-transmission viewer's OPEN DEADPIXEL action now hands the decrypted project straight to the editor, clears the ?share= query and key fragment from the address bar, and prompts for a local save. Recipients can remix without downloading first.",
+    "The share viewer's editor link is built from the current share id and key instead of pointing at the bare app.",
+    "CI now enforces benchmark budgets through npm run bench:ci; the bench job installs Chromium and fails on an order-of-magnitude regression."
   ]
 }

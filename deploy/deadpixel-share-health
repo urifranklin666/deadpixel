@@ -1,0 +1,26 @@
+#!/bin/bash
+# DEADPIXEL share service health check. Alerts once on transition, not every
+# five minutes. Installed by the release runbook, not by the app build.
+set -euo pipefail
+
+PORT=${PORT:-8792}
+URL="http://127.0.0.1:${PORT}/v1/healthz"
+STATE=/var/lib/discord-ops/flag-deadpixel-share
+NOTIFY=/usr/local/bin/discord-notify
+
+code=$(curl -s -o /dev/null -m 10 --retry 2 --retry-delay 2 -w '%{http_code}' "$URL" || true)
+
+if [[ "$code" == "200" ]]; then
+  if [[ -f "$STATE" ]]; then
+    rm -f "$STATE"
+    [[ -x "$NOTIFY" ]] && "$NOTIFY" "📼 SHARE SERVICE RESTORED" "Encrypted share API is answering again (HTTP 200)." 9306032 || true
+  fi
+  exit 0
+fi
+
+if [[ ! -f "$STATE" ]]; then
+  mkdir -p "$(dirname "$STATE")"
+  touch "$STATE"
+  [[ -x "$NOTIFY" ]] && "$NOTIFY" "⛧ SHARE SERVICE FLATLINE" "Share API health check failed (HTTP ${code:-000}). New share links cannot be created; existing links are unaffected until the unit restarts." 9646379 || true
+fi
+exit 1

@@ -76,6 +76,9 @@ async function boot() {
   fitCanvas(frame);
   window.addEventListener('resize', () => fitCanvas(frame));
 
+  const editor = document.querySelector('#share-actions a');
+  if (editor) editor.href = '/?share=' + id + location.hash;
+
   const download = $('#share-download');
   if (download) {
     download.hidden = false;
