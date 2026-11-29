@@ -21,6 +21,6 @@ fi
 if [[ ! -f "$STATE" ]]; then
   mkdir -p "$(dirname "$STATE")"
   touch "$STATE"
-  [[ -x "$NOTIFY" ]] && "$NOTIFY" "⛧ SHARE SERVICE FLATLINE" "Share API health check failed (HTTP ${code:-000}). New share links cannot be created; existing links are unaffected until the unit restarts." 9646379 || true
+  [[ -x "$NOTIFY" ]] && "$NOTIFY" "⛧ SHARE SERVICE FLATLINE" "Share API health check failed (HTTP ${code:-000}). Share links are unavailable until the unit restarts; new links cannot be created." 9646379 || true
 fi
 exit 1
