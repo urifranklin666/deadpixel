@@ -1,0 +1,93 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release (vX.Y.Z)
+        required: true
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: verify ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: tag matches package version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          test "$TAG" = "$PKG" || { echo "tag $TAG != package $PKG"; exit 1; }
+      - run: node tools/version.mjs --check
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  installer:
+    name: windows installer
+    needs: verify
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: stamp build metadata
+        run: node ../tools/version.mjs
+      - run: npm ci
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deadpixel-installer
+          path: desktop/dist/DeadPixel-Setup-*.exe
+          retention-days: 30
+
+  publish:
+    name: publish release
+    needs: [verify, installer]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: deadpixel-installer
+          path: dist
+      - name: create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/DeadPixel-Setup-*.exe --clobber
+          else
+            gh release create "$TAG" dist/DeadPixel-Setup-*.exe \
+              --title "DEADPIXEL $TAG" --generate-notes --verify-tag
+          fi
+
+  deploy:
+    name: deploy ${{ vars.DEADPIXEL_DOMAIN }}
+    needs: verify
+    runs-on: [self-hosted, linux, deadpixel]
+    steps:
+      - uses: actions/checkout@v4
+      - name: stamp build metadata
+        run: node tools/version.mjs
+      - name: atomic release + symlink flip
+        run: site-deploy "${{ vars.DEADPIXEL_DOMAIN || 'deadpixel.deadplug.digital' }}" "$GITHUB_WORKSPACE/site"

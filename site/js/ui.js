@@ -5,9 +5,10 @@ import { TOOLS, toolById, iconSvg } from './tools.js';
 import { BRUSH_PRESETS, renderTip, STAMPS, renderStamp } from './brushes.js';
 import { FILTERS, filterById, defaultParams, applyFilterToLayer, applyFilterToLayerAsync, processFilterPixelsAsync, BUILTIN_ACTIONS, seeded, processingStats } from './filters.js';
 import { saveProjectFile, openDpx, exportDoc, downloadBlob, loadImageFile, docFromImage } from './io.js';
+import { APP_VERSION, BUILD_ID, INSTALLER_URL, RELEASE_URL, UPDATE_ENDPOINT } from './version.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
-export const APP_VERSION = '2.0.0';
+export { APP_VERSION } from './version.js';
 
 /* hand the adjustment kernels to the engine (compositor needs them; reverse
    dependency lives in the doc's filter lookup to avoid the import cycle) */
@@ -364,7 +365,7 @@ async function exportDialog(app, format) {
 function aboutDialog() {
   dialog('ABOUT', (body) => {
     body.appendChild(el('div', 'about-hero', 'DEAD<em>PIXEL</em>'));
-    body.appendChild(el('div', 'about-osd', 'LOCAL-FIRST IMAGE EDITOR · v' + APP_VERSION));
+    body.appendChild(el('div', 'about-osd', 'LOCAL-FIRST IMAGE EDITOR · v' + APP_VERSION + ' · BUILD ' + BUILD_ID));
     body.appendChild(el('div', 'dlg-note',
       'A full-blooded editor running entirely in your browser — layer groups, masks, clipping masks and blend modes included. Nothing you make here ever leaves your machine — no uploads, no accounts, no telemetry. Just you and the pixels.<br><br>' +
       'By <a href="https://deadplug.digital" target="_blank" rel="noopener">deadplug.digital</a> · CH.404'));
@@ -403,7 +404,8 @@ function windowsDialog(app) {
       'You get a windowed app with its own icon that works offline and updates itself.<br><br>' +
       '<b>2 · WINDOWS INSTALLER (.exe)</b><br>' +
       'A classic installer with Start-menu entry, offline forever:<br>' +
-      '<a href="https://github.com/urifranklin666/deadpixel/releases/download/v1.7.0/DeadPixel-Setup-1.7.0.exe">⭳ DeadPixel-Setup-1.7.0.exe</a>'));
+      `<a href="${INSTALLER_URL}">⭳ DeadPixel-Setup-${APP_VERSION}.exe</a><br>` +
+      `<a href="${RELEASE_URL}">release notes ↗</a>`));
     const btnRow = el('div', 'dlg-row');
     if (app.installPrompt) {
       const b = el('button', 'btn primary', 'INSTALL AS APP NOW');
@@ -423,7 +425,7 @@ function diagnostics(app) {
   const D = app.doc;
   const flat = D?.flatLayers || [];
   return {
-    generatedAt: new Date().toISOString(), app: 'DEADPIXEL', version: APP_VERSION,
+    generatedAt: new Date().toISOString(), app: 'DEADPIXEL', version: APP_VERSION, build: BUILD_ID,
     runtime: { userAgent: navigator.userAgent, language: navigator.language, online: navigator.onLine, deviceMemory: navigator.deviceMemory || null, hardwareConcurrency: navigator.hardwareConcurrency || null },
     capabilities: { workers: typeof Worker !== 'undefined', fileSystemAccess: 'showOpenFilePicker' in globalThis, offscreenCanvas: typeof OffscreenCanvas !== 'undefined', webGL2: !!document.createElement('canvas').getContext('webgl2') },
     document: D ? {
@@ -437,6 +439,7 @@ function diagnostics(app) {
       historyEntries: D.history.entries.length, historyBytes: D.history.bytes,
     } : null,
     processing: { ...processingStats },
+    crashes: typeof window.DEADPIXEL_CRASH_LOG === 'function' ? window.DEADPIXEL_CRASH_LOG() : [],
   };
 }
 
@@ -471,7 +474,7 @@ const newerVersion = (remote, local) => {
 export async function checkForUpdates(silent = false) {
   try {
     const desktop = location.protocol === 'file:' || location.hostname === '127.0.0.1';
-    const endpoint = desktop ? 'https://urifranklin666.github.io/deadpixel/version.json' : new URL('version.json', location.href).href;
+    const endpoint = desktop ? UPDATE_ENDPOINT : new URL('version.json', location.href).href;
     const response = await fetch(endpoint + '?t=' + Date.now(), { cache: 'no-store' });
     if (!response.ok) throw new Error('update endpoint unavailable');
     const release = await response.json();
