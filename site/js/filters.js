@@ -1,6 +1,7 @@
 /* DEADPIXEL filters — adjustments, effects, convolution, actions. */
 
 import { makeCanvas, copyCanvas, clamp } from './engine.js';
+import { createRegistry } from './registry.js';
 
 function seeded(seed) {
   let a = (Number(seed) || 0x6d2b79f5) >>> 0;
@@ -145,7 +146,7 @@ function hslToRgbPx(h, s, l) {
 /* ---- filter registry ----------------------------------------------------
    Each: {id, name, group, params: [{key,label,min,max,step,def}], apply(img,w,h,p)} */
 
-export const FILTERS = [
+const BUILTIN_FILTERS = [
   /* -------- adjustments -------- */
   {
     id: 'brightness-contrast', name: 'Brightness / Contrast', group: 'adjust',
@@ -494,7 +495,15 @@ export const FILTERS = [
   },
 ];
 
-export const filterById = (id) => FILTERS.find(f => f.id === id);
+export const filterRegistry = createRegistry('filter', {
+  validate: (filter) => {
+    if (typeof filter.name !== 'string' || !filter.name) throw new Error('filter: manifest needs a name');
+    if (typeof filter.apply !== 'function') throw new Error(`filter "${filter.id}": manifest needs an apply function`);
+  },
+});
+for (const filter of BUILTIN_FILTERS) filterRegistry.register(filter);
+export const FILTERS = filterRegistry.items;
+export const filterById = (id) => filterRegistry.get(id);
 
 export function processFilterPixels(data, w, h, filterId, params = {}) {
   const f = filterById(filterId);
@@ -722,7 +731,7 @@ export { seeded, hashSeed };
 /* ---- actions ------------------------------------------------------------
    An action = named sequence of {filter, params} steps. */
 
-export const BUILTIN_ACTIONS = [
+const BUILTIN_ACTION_MANIFESTS = [
   { id: 'dead-channel', name: 'DEAD CHANNEL', steps: [
     { filter: 'desaturate', params: {} },
     { filter: 'brightness-contrast', params: { brightness: -8, contrast: 28 } },
@@ -775,6 +784,15 @@ export const BUILTIN_ACTIONS = [
     { filter: 'noise', params: { amount: 40, mono: 0 } },
   ]},
 ];
+
+export const actionRegistry = createRegistry('action', {
+  validate: (action) => {
+    if (typeof action.name !== 'string' || !action.name) throw new Error('action: manifest needs a name');
+    if (!Array.isArray(action.steps)) throw new Error(`action "${action.id}": manifest needs a steps array`);
+  },
+});
+for (const action of BUILTIN_ACTION_MANIFESTS) actionRegistry.register(action);
+export const BUILTIN_ACTIONS = actionRegistry.items;
 
 export function runAction(doc, layer, action) {
   doc.withLayerSnapshot('Action: ' + action.name, layer, () => {

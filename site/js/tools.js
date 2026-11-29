@@ -6,6 +6,7 @@
 import { makeCanvas, copyCanvas, clamp, Selection, TextLayer, hexToRgb, rgbToHex } from './engine.js';
 import { Stroke, BRUSH_PRESETS, renderTip, STAMPS, renderStamp } from './brushes.js';
 import { medianRGB, affineForTriangle } from './pixelops.js';
+import { createRegistry } from './registry.js';
 
 /* ---------- svg icons (stroke style, 24 box) ---------- */
 const I = {
@@ -91,8 +92,13 @@ function strokeSettings(app, over = {}) {
 
 /* ============================== TOOLS ============================== */
 
-export const TOOLS = [];
-const T = (t) => { TOOLS.push(t); return t; };
+export const toolRegistry = createRegistry('tool', {
+  validate: (tool) => {
+    if (typeof tool.name !== 'string' || !tool.name) throw new Error('tool: manifest needs a name');
+  },
+});
+export const TOOLS = toolRegistry.items;
+const T = (t) => toolRegistry.register(t);
 
 /* ---------------- move ---------------- */
 T({
@@ -1644,4 +1650,4 @@ export const transformTool = {
   },
 };
 
-export const toolById = (id) => id === 'transform' ? transformTool : TOOLS.find(t => t.id === id);
+export const toolById = (id) => id === 'transform' ? transformTool : toolRegistry.get(id);

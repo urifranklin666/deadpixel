@@ -122,7 +122,11 @@ uses network-first navigation and cache-first immutable assets.
 
 ## Extension points
 
-Today the registries are arrays in code: `FILTERS`, `BUILTIN_ACTIONS`, `TOOLS`,
-and the command map in `buildCommands`. The next step is to give them manifests
-so filters, tools, exporters, and panels can be added without editing the
-shell. See ADR 0004.
+Filters, tools, and actions register through `createRegistry()` in
+`site/js/registry.js`: manifests are validated and duplicate ids fail at module
+load. Commands use a keyed registry created per app; each command carries
+`requiresDoc`, which the command deck uses instead of guessing from its id.
+
+Built-ins still live in `filters.js`, `tools.js`, and `ui.js`. Splitting those
+files, adding exporter/importer manifests, and exposing a sandboxed plugin API
+remain #25 and #29.

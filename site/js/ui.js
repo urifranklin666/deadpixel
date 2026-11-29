@@ -7,6 +7,7 @@ import { FILTERS, filterById, defaultParams, applyFilterToLayer, applyFilterToLa
 import { saveProjectFile, saveDpx, openDpx, exportDoc, exportLayersZip, copyMergedToClipboard, downloadBlob, loadImageFile, docFromImage } from './io.js';
 import { SHARE_MAX_BYTES, SHARE_TTL_HOURS, encryptShare, uploadShare, shareLink, rememberShare, listShares, revokeShare } from './share.js';
 import { APP_VERSION, BUILD_ID, INSTALLER_URL, RELEASE_URL, UPDATE_ENDPOINT } from './version.js';
+import { createRegistry } from './registry.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 export { APP_VERSION } from './version.js';
@@ -746,7 +747,11 @@ function applySignalPreset(app, action, layer = false) {
 /* ============================ commands ============================ */
 export function buildCommands(app) {
   const D = () => app.doc;
-  const needDoc = (fn) => () => { if (app.doc) fn(); };
+  const needDoc = (fn) => {
+    const wrapped = () => { if (app.doc) fn(); };
+    wrapped.requiresDoc = true;
+    return wrapped;
+  };
   const cmds = {
     'file.new': { label: 'New…', key: 'Ctrl+Alt+N', run: () => newDocDialog(app) },
     'file.templates': { label: 'New From Template…', key: null, run: () => { templateGalleryDialog(app); } },
@@ -913,7 +918,23 @@ export function buildCommands(app) {
       adjustmentLayerDialog(app, layer);
     }) };
   }
-  return cmds;
+  const registry = createRegistry('command', {
+    keyed: true,
+    validate: (command) => {
+      if (typeof command.label !== 'string' || !command.label) throw new Error(`command "${command.id}": manifest needs a label`);
+      if (typeof command.run !== 'function') throw new Error(`command "${command.id}": manifest needs a run function`);
+    },
+  });
+  for (const [id, command] of Object.entries(cmds)) {
+    registry.register({
+      id,
+      label: command.label,
+      key: command.key || null,
+      run: command.run,
+      requiresDoc: !!command.run?.requiresDoc,
+    });
+  }
+  return registry.map;
 }
 
 const MENU_LAYOUT = [
@@ -1034,6 +1055,7 @@ export function buildPalette(app) {
         group: id.split('.')[0].toUpperCase(),
         key: command.key || '',
         run: command.run,
+        requiresDoc: !!command.requiresDoc,
       });
     }
     for (const tool of TOOLS) {
@@ -1047,8 +1069,6 @@ export function buildPalette(app) {
     }
     return out;
   };
-
-  const needsDocument = (id) => /^(?:file\.(?:save|saveas|share|export\.)|edit\.|image\.|layer\.|select\.|filter\.|fx\.|adj\.|preset\.)/.test(id);
 
   const all = catalog();
   let items = [];
@@ -1101,7 +1121,7 @@ export function buildPalette(app) {
       return;
     }
     items.forEach((item, index) => {
-      const locked = !app.doc && needsDocument(item.id);
+      const locked = !app.doc && item.requiresDoc;
       const row = el('button', 'palette-item' + (locked ? ' off' : ''));
       row.type = 'button';
       row.setAttribute('role', 'option');
@@ -1136,7 +1156,7 @@ export function buildPalette(app) {
 
   const execute = (item) => {
     if (!item) return;
-    if (!app.doc && needsDocument(item.id)) {
+    if (!app.doc && item.requiresDoc) {
       close();
       toast('OPEN A DOCUMENT FIRST', true);
       return;

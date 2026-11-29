@@ -20,8 +20,11 @@ the intent and the order.
 - [x] Cache-busted deploy tree
 - [ ] Split `ui.js`, `tools.js`, and `main.js` into `core/`, `render/`, `io/`,
       `ui/panels/`, `ui/menus/`
-- [ ] Manifest registries for filters, tools, actions, exporters, importers (#25)
-- [ ] Command registry with enablement and undo transactions
+- [x] Registry + manifests for filters, tools, actions, and commands (#25)
+- [ ] Exporter/importer manifests (#25)
+- [x] `register*` APIs with duplicate-id validation (#25)
+- [x] Command registry with `requiresDoc` (#25)
+- [ ] Enablement rules and undo transactions (#25)
 - [ ] Worker RPC with typed messages, progress, and cancellation
 - [ ] `.dpx` migration table
 
