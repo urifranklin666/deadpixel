@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.13.0
+
+### Added
+
+- Built-in Signal Rack presets are now commands: they appear in the command deck as SIGNAL PRESET and under FILTER ▸ SIGNAL PRESETS. Applying one replaces the target rack in a single undo step.
+- `/.well-known/security.txt` points researchers at the private advisory form.
+- README carries the CI badge.
+
 ## 2.12.1
 
 ### Fixed

@@ -1,0 +1,4 @@
+Contact: https://github.com/urifranklin666/deadpixel/security/advisories/new
+Expires: 2027-11-29T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://deadpixel.deadplug.digital/.well-known/security.txt

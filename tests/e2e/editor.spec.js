@@ -1401,3 +1401,13 @@ test('a template deep link opens the starter and clears the query', async ({ pag
   expect(page.url()).not.toContain('template=');
   await expect.poll(() => page.evaluate(() => window.deadpixel.doc.width)).toBe(1280);
 });
+
+test('signal presets are first-class commands and undo cleanly', async ({ page }) => {
+  await page.evaluate(() => window.deadpixel.newDoc(16, 16, { name: 'PRESET', bg: '#050505' }));
+  const wired = await page.evaluate(() => typeof window.deadpixel.cmd['preset.dead-channel']?.run);
+  expect(wired).toBe('function');
+  await page.evaluate(() => window.deadpixel.cmd['preset.dead-channel'].run());
+  await expect.poll(() => page.evaluate(() => window.deadpixel.doc.effects.length)).toBeGreaterThan(1);
+  await page.evaluate(() => window.deadpixel.cmd['edit.undo'].run());
+  await expect.poll(() => page.evaluate(() => window.deadpixel.doc.effects.length)).toBe(0);
+});
