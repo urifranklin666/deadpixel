@@ -673,7 +673,7 @@ class App {
       }
     } catch (e) {
       console.error(e);
-      this.toast('COULD NOT OPEN FILE', true);
+      this.toast(e?.message || 'COULD NOT OPEN FILE', true);
     }
   }
 
@@ -1077,6 +1077,26 @@ async function boot() {
     }
   };
 
+  const maybeOpenIncomingTemplate = async () => {
+    const id = new URLSearchParams(location.search).get('template');
+    if (!id) return;
+    try {
+      const archive = await fetch('templates/index.json', { cache: 'no-store' }).then((response) => response.ok ? response.json() : null);
+      const template = archive?.templates?.find((entry) => entry.id === id);
+      if (!template) throw new Error('TEMPLATE NOT FOUND');
+      app.toast('PULLING ' + template.name + '…');
+      const response = await fetch('templates/' + template.file, { cache: 'no-store' });
+      if (!response.ok) throw new Error('TEMPLATE UNAVAILABLE');
+      const doc = await openDpx(await response.arrayBuffer());
+      doc.name = template.name;
+      app.attachDoc(doc);
+      history.replaceState(null, '', location.pathname);
+      app.toast('TEMPLATE OPENED · ' + template.name);
+    } catch (error) {
+      app.toast(error?.message || 'TEMPLATE COULD NOT OPEN', true);
+    }
+  };
+
   const showApp = () => {
     window.__dpBooted = true;
     bootEl.classList.add('off');
@@ -1084,6 +1104,7 @@ async function boot() {
     app.resizeView();
     if (app._pendingUpdate) offerUpdate(app._pendingUpdate);
     maybeOpenIncomingShare();
+    maybeOpenIncomingTemplate();
   };
   const skipBoot = sessionStorage.getItem('dp_booted');
   if (skipBoot) showApp();

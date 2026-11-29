@@ -4,6 +4,8 @@ DEADPIXEL is a local-first raster editor for the browser and Windows. It include
 
 It can also publish a read-only, client-side-encrypted share link: the browser encrypts the project, the server stores ciphertext, and the key never leaves the URL fragment. Links created on a browser are listed in FILE ▸ Manage Share Links… where they can be copied or revoked. Six public starters live in FILE ▸ New From Template….
 
+![DEADPIXEL editor with the command deck open over the Midnight Broadcast starter](docs/assets/editor.png)
+
 ## Development
 
 Serve `site/` with production headers (CSP included), or run the Electron shell:

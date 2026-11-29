@@ -1393,3 +1393,11 @@ test('export scale doubles the flattened PNG', async ({ page }) => {
   expect(bytes.readUInt32BE(16)).toBe(8);
   expect(bytes.readUInt32BE(20)).toBe(6);
 });
+
+test('a template deep link opens the starter and clears the query', async ({ page }) => {
+  await page.goto('/?template=signal-lost');
+  await page.waitForSelector('#app:not([hidden])');
+  await expect.poll(() => page.evaluate(() => window.deadpixel.doc?.name)).toBe('SIGNAL LOST');
+  expect(page.url()).not.toContain('template=');
+  await expect.poll(() => page.evaluate(() => window.deadpixel.doc.width)).toBe(1280);
+});

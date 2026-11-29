@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.11.0
+
+### Added
+
+- Open Graph and Twitter card metadata with a generated 1200×630 transmission card (`site/icons/og.png`), so share links and search results stop looking like a blank tab.
+- `?template=<id>` deep links open a starter from the archive and clear the query, enabling remix links without an account.
+- `tools/make-og.mjs` regenerates the social card from the brand font and palette.
+
+### Changed
+
+- File-open failures now surface the parser message (for example the exact PSD limitation) instead of a generic toast.
+- README carries an editor screenshot.
+
 ## 2.10.0
 
 ### Added

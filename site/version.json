@@ -1,11 +1,12 @@
 {
-  "version": "2.10.0",
-  "build": "4db8ae8",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.10.0",
+  "version": "2.11.0",
+  "build": "a11d789",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.11.0",
   "notes": [
-    "Export scale: the export dialog offers 1×, 2×, and 4× for PNG, JPEG, WebP, and PSD, including selection crops. 2×/4× resample with high-quality smoothing and the dialog reports the output size.",
-    "site/robots.txt disallows /s/ and /v1/ so shared transmissions and the API are not crawled.",
-    "PSD export uses the same crop/scale pipeline as the raster formats.",
-    "The share service unit has a five-minute health timer that alerts Discord once on a transition, and the release deploy already restarts the unit."
+    "Open Graph and Twitter card metadata with a generated 1200×630 transmission card (site/icons/og.png), so share links and search results stop looking like a blank tab.",
+    "?template=<id> deep links open a starter from the archive and clear the query, enabling remix links without an account.",
+    "tools/make-og.mjs regenerates the social card from the brand font and palette.",
+    "File-open failures now surface the parser message (for example the exact PSD limitation) instead of a generic toast.",
+    "README carries an editor screenshot."
   ]
 }
