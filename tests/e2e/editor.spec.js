@@ -1248,6 +1248,19 @@ test('share links encrypt before upload and return a keyed link', async ({ page 
   expect(posted.subarray(0, 2).toString('latin1')).not.toBe('PK');
   expect(posted.length).toBeGreaterThan(100);
   await page.getByRole('button', { name: 'Close' }).click();
+
+  const ledger = await page.evaluate(() => JSON.parse(localStorage.getItem('deadpixel.shares') || '[]'));
+  expect(ledger[0]?.id).toBe(id);
+  await page.route('**/v1/share/' + id, (route) => route.request().method() === 'DELETE'
+    ? route.fulfill({ status: 204 })
+    : route.continue());
+
+  await page.evaluate(() => window.deadpixel.cmd['file.shares'].run());
+  await expect(page.locator('.share-row')).toHaveCount(1);
+  await page.getByRole('button', { name: 'REVOKE', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'REVOKED', exact: true })).toBeDisabled();
+  await expect.poll(() => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('deadpixel.shares') || '[]').length)).toBe(0);
 });
 
 test('the shared-transmission viewer decrypts and renders a read-only copy', async ({ page }) => {

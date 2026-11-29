@@ -5,7 +5,7 @@ import { TOOLS, toolById, iconSvg } from './tools.js';
 import { BRUSH_PRESETS, renderTip, STAMPS, renderStamp } from './brushes.js';
 import { FILTERS, filterById, defaultParams, applyFilterToLayer, applyFilterToLayerAsync, processFilterPixelsAsync, BUILTIN_ACTIONS, seeded, processingStats } from './filters.js';
 import { saveProjectFile, saveDpx, openDpx, exportDoc, exportLayersZip, copyMergedToClipboard, downloadBlob, loadImageFile, docFromImage } from './io.js';
-import { SHARE_MAX_BYTES, SHARE_TTL_HOURS, encryptShare, uploadShare, shareLink } from './share.js';
+import { SHARE_MAX_BYTES, SHARE_TTL_HOURS, encryptShare, uploadShare, shareLink, rememberShare, listShares, revokeShare } from './share.js';
 import { APP_VERSION, BUILD_ID, INSTALLER_URL, RELEASE_URL, UPDATE_ENDPOINT } from './version.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -425,6 +425,14 @@ async function shareDialog(app) {
     const { payload, keyText } = await encryptShare(bytes);
     const result = await uploadShare(payload, { ttlHours });
     const link = shareLink(result.id, keyText);
+    rememberShare({
+      id: result.id,
+      keyText,
+      expires: result.expires,
+      deleteToken: result.deleteToken,
+      name: D.name,
+      created: Date.now(),
+    });
     await dialog('LINK ARMED', (body) => {
       body.appendChild(el('div', 'dlg-note',
         `Read-only copy available until ${new Date(result.expires).toLocaleString()}. The server stores ciphertext only.`));
@@ -453,6 +461,52 @@ async function shareDialog(app) {
   } catch (error) {
     toast(error?.message || 'SHARE FAILED', true);
   }
+}
+
+/* ---- share ledger ---- */
+async function shareLedgerDialog(app) {
+  await dialog('SHARE LEDGER', (body) => {
+    const shares = listShares();
+    if (!shares.length) {
+      body.appendChild(el('div', 'dlg-note',
+        'No links created on this browser. Links created elsewhere cannot be copied or revoked here; expiry still applies everywhere.'));
+      return;
+    }
+    for (const share of shares) {
+      const rowEl = el('div', 'share-row');
+      const info = el('div', 'share-info');
+      const name = el('b');
+      name.textContent = share.name || 'UNTITLED';
+      const sub = el('small');
+      sub.textContent = `${new Date(share.expires).toLocaleString()} · /s/${share.id.slice(0, 10)}…`;
+      info.append(name, sub);
+      const actions = el('div', 'share-actions');
+      const copy = el('button', 'btn', 'COPY');
+      copy.type = 'button';
+      copy.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(shareLink(share.id, share.keyText));
+          copy.textContent = 'COPIED';
+        } catch (_) { toast('CLIPBOARD REFUSED', true); }
+      });
+      const revoke = el('button', 'btn', 'REVOKE');
+      revoke.type = 'button';
+      revoke.addEventListener('click', async () => {
+        try {
+          await revokeShare(share.id, share.deleteToken);
+          revoke.textContent = 'REVOKED';
+          revoke.disabled = true;
+          copy.disabled = true;
+          toast('SHARE REVOKED');
+        } catch (error) { toast(error?.message || 'REVOKE FAILED', true); }
+      });
+      actions.append(copy, revoke);
+      rowEl.append(info, actions);
+      body.appendChild(rowEl);
+    }
+    body.appendChild(el('div', 'dlg-note',
+      'Only links created on this browser carry a delete token. Expiry still applies everywhere.'));
+  }, [{ label: 'Close', primary: true, value: () => true }]);
 }
 
 /* ---- about / shortcuts / windows ---- */
@@ -604,6 +658,7 @@ export function buildCommands(app) {
       } catch (error) { if (error?.name !== 'AbortError') toast('PROJECT SAVE FAILED', true); }
     })},
     'file.share': { label: 'Share Link…', key: null, run: needDoc(() => shareDialog(app)) },
+    'file.shares': { label: 'Manage Share Links…', key: null, run: () => { shareLedgerDialog(app); } },
     'file.export.png': { label: 'Export PNG…', key: 'Ctrl+Shift+E', run: needDoc(() => exportDialog(app, 'png')) },
     'file.export.jpeg': { label: 'Export JPEG…', key: null, run: needDoc(() => exportDialog(app, 'jpeg')) },
     'file.export.webp': { label: 'Export WebP…', key: null, run: needDoc(() => exportDialog(app, 'webp')) },
@@ -745,7 +800,7 @@ export function buildCommands(app) {
 }
 
 const MENU_LAYOUT = [
-  ['FILE', ['file.new', 'file.open', 'file.place', null, 'file.save', 'file.saveas', 'file.share', null, 'file.export.png', 'file.export.jpeg', 'file.export.webp', null, 'file.export.selpng', 'file.export.layers', null, 'file.windows']],
+  ['FILE', ['file.new', 'file.open', 'file.place', null, 'file.save', 'file.saveas', 'file.share', 'file.shares', null, 'file.export.png', 'file.export.jpeg', 'file.export.webp', null, 'file.export.selpng', 'file.export.layers', null, 'file.windows']],
   ['EDIT', ['edit.undo', 'edit.redo', null, 'edit.fill', 'edit.clear', 'edit.copymerged', null, 'edit.transform']],
   ['IMAGE', ['image.size', 'image.canvas', 'image.cropsel', null,
     { sub: 'ADJUSTMENTS', items: () => FILTERS.filter(f => f.group === 'adjust').map(f => 'fx.' + f.id) },

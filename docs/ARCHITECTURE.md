@@ -87,6 +87,11 @@ and expiry; the link is `/s/<id>#<key>`. The fragment key is never sent.
 stores only ciphertext, a hash, an expiry, and a hashed delete token; it sweeps
 expired blobs every ten minutes and rate-limits uploads by client IP.
 
+The client keeps a local ledger (`deadpixel.shares`) of links it created,
+including the delete token, so `FILE ▸ Manage Share Links…` can copy or revoke
+them. A link created on another browser cannot be revoked locally; it still
+expires.
+
 ## Delivery
 
 `package.json` is the version source. `tools/version.mjs` writes

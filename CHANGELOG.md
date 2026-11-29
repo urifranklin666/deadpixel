@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.5.0
+
+### Added
+
+- Share ledger: FILE ▸ Manage Share Links… lists links created on this browser with copy and revoke actions. Delete tokens stay in local storage; links created elsewhere still expire but cannot be revoked here.
+- Share revocation uses the `X-Delete-Token` returned at creation; revoked ids are removed from the ledger and the ciphertext is deleted server-side.
+
+### Fixed
+
+- The local development server's CSP now allows the update endpoint, so `127.0.0.1` sessions no longer log a blocked `version.json` request.
+- The share service unit alerts through `discord-failure-notify@` on failure, and the deploy runner was restarted after gaining the `deadpixel-share` group so synced files stay readable by the service.
+
 ## 2.4.0
 
 ### Added

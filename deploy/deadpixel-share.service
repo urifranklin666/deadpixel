@@ -2,6 +2,7 @@
 Description=DEADPIXEL encrypted share service
 After=network-online.target
 Wants=network-online.target
+OnFailure=discord-failure-notify@%n.service
 
 [Service]
 Type=simple

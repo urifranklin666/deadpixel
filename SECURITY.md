@@ -43,6 +43,8 @@ zero-days, and the third-party Cloudflare beacon (report those upstream).
 - Share links are AES-GCM encrypted in the browser; the service stores only
   ciphertext, a hash, an expiry, and a hashed delete token. The key travels in
   the URL fragment and never reaches the server.
+- Delete tokens for links created on this browser are stored in local storage so
+  they can be revoked; they are never sent anywhere except the delete request.
 
 ## Operational notes
 
