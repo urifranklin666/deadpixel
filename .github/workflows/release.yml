@@ -21,7 +21,7 @@ jobs:
     name: verify ${{ github.ref_name }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -46,7 +46,7 @@ jobs:
       run:
         working-directory: desktop
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -65,7 +65,7 @@ jobs:
     needs: [verify, installer]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with:
           name: deadpixel-installer
@@ -87,7 +87,7 @@ jobs:
     needs: verify
     runs-on: [self-hosted, linux, deadpixel]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: stamp build metadata
         run: node tools/version.mjs
       - name: build cache-busted deploy tree
