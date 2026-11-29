@@ -1,0 +1,92 @@
+# Architecture
+
+DEADPIXEL is a static, local-first raster editor. There is no application
+server: the browser owns the document, the desktop shell is a local HTTP
+wrapper, and the only network calls are the update manifest and the CH.404
+network bar.
+
+## Module map
+
+| Module | Lines | Responsibility |
+|---|---:|---|
+| `site/js/engine.js` | ~1.4k | `Doc`, layer tree, history, selection, geometry, signal-mask ownership |
+| `site/js/compositor.js` | ~280 | layer/group/adjustment rendering, clipping, masks, rack staging, preview jobs |
+| `site/js/tools.js` | ~1.7k | pointer tools and their overlays (brush, selections, crop, retouch, pen, transform) |
+| `site/js/brushes.js` | ~530 | brush tips, stroke interpolation, stamps |
+| `site/js/filters.js` | ~790 | filter registry, pixel kernels, signal-rack processing, cancellation |
+| `site/js/io.js` | ~620 | `.dpx` read/write, image import, autosave, recent projects |
+| `site/js/ui.js` | ~2k | menus, command registry, panels, dialogs, command deck |
+| `site/js/main.js` | ~1.1k | app state, viewport, input, boot, autosave timer, service worker |
+| `site/js/pixelops.js` | ~220 | pure selection math (feather, exact grow/contract) |
+| `site/js/*-worker.js` | small | processing, zip, PNG encode workers |
+
+`engine.js` owns state. `compositor.js` owns pixels. `ui.js` and `main.js` own
+the shell. Nothing else should reach into another module's canvases.
+
+## Render and edit flow
+
+```
+pointer → tool.onDown/onMove/onUp → layer canvas + history entry
+       → doc.changed() → compositor.invalidate()
+       → requestAnimationFrame → compositor.composePreview()
+       → view canvas (document) + overlays (selection, transform, masks)
+```
+
+The compositor caches per-layer content, group renders, and signal-rack
+stages. A preview compose runs the rack in a worker at a reduced resolution
+when the document is large; superseded jobs are cancelled by generation.
+Full-resolution work runs synchronously before save/export.
+
+## History
+
+History entries are closures plus a byte cost. Paint and mask strokes clone the
+affected canvas; structural edits snapshot the layer topology and restore node
+identity; Signal Rack edits record effect arrays, seeds, and touched mask
+buffers. The history is capped by entry count and bytes, not time.
+
+## Document format
+
+`.dpx` is a ZIP of `doc.json`, PNG raster layers, and PNG mask coverage.
+
+| Version | Adds |
+|---|---|
+| 1 | flat layers, document rack |
+| 2 | painted signal masks, seeds |
+| 3 | layer tree, layer masks, clipping |
+| 4 | adjustment layers |
+
+The reader validates the app marker, version, dimensions, layer count, and node
+shape before constructing a document. Older writers still emit v2 when no tree
+features are used. New versions must add a migration, not a branch in
+`docFromFiles`.
+
+## Workers
+
+| Worker | Job |
+|---|---|
+| `processing-worker.js` | filter kernels and signal-rack stages |
+| `io-worker.js` | ZIP compression via vendored fflate |
+| `encode-worker.js` | OffscreenCanvas PNG encode |
+
+Jobs carry an id; responses are matched against the active generation so stale
+results never paint.
+
+## Delivery
+
+`package.json` is the version source. `tools/version.mjs` writes
+`site/js/version.js`, `site/version.json`, the service-worker cache name, and
+the desktop manifests. `tools/build.mjs` copies `site/` to `dist/` and appends
+`?v=<version>-<sha>` to every local module, stylesheet, worker, and font so an
+edge cache cannot mix releases.
+
+Production is nginx on `deadplugdigital` behind a Cloudflare tunnel. Deploys are
+atomic release directories with a `current` symlink. The service worker
+precaches a versioned shell, waits for the operator to accept an update, and
+uses network-first navigation and cache-first immutable assets.
+
+## Extension points
+
+Today the registries are arrays in code: `FILTERS`, `BUILTIN_ACTIONS`, `TOOLS`,
+and the command map in `buildCommands`. The next step is to give them manifests
+so filters, tools, exporters, and panels can be added without editing the
+shell. See ADR 0004.

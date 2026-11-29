@@ -1,0 +1,73 @@
+# Roadmap
+
+Status as of 2026-11-29. Work is tracked in GitHub Issues; this file records
+the intent and the order.
+
+## Phase 0 — Launchpad (done, v2.1.0)
+
+- [x] Single source of version/build metadata
+- [x] CI: unit, browser, benchmark, version truth
+- [x] Tag release pipeline: Windows installer + GitHub release + atomic deploy
+- [x] Isolated self-hosted deploy runner on the R630
+- [x] Self-contained CH.404 bar and offline-safe boot
+- [x] Update-safe service worker with an explicit reload prompt
+- [x] Crash log in diagnostics
+
+## Phase 1 — Shell and extension points (in progress)
+
+- [x] Command deck (Ctrl+K) over commands, filters, adjustments, tools
+- [x] Strict CSP in the local server, Electron, and nginx
+- [x] Cache-busted deploy tree
+- [ ] Split `ui.js`, `tools.js`, and `main.js` into `core/`, `render/`, `io/`,
+      `ui/panels/`, `ui/menus/`
+- [ ] Manifest registries for filters, tools, actions, exporters, importers
+- [ ] Command registry with enablement and undo transactions
+- [ ] Worker RPC with typed messages, progress, and cancellation
+- [ ] `.dpx` migration table
+
+Exit: a new filter, tool, and exporter can be added in one file without editing
+the shell, and the browser suite still passes.
+
+## Phase 2 — Credibility (next)
+
+- [ ] WebGL2 compositor behind a flag; Canvas2D remains the fallback
+- [ ] Dirty-rect/tile invalidation and a texture cache per layer
+- [ ] PSD import/export; TIFF/AVIF/SVG import; PDF export
+- [ ] 16-bit/float pipeline and ICC color management; CMYK preview
+- [ ] Batch export and recorded actions
+- [ ] Performance budgets enforced in CI
+
+Exit: 4K/8-layer cached composite under 16 ms, full under 100 ms, and a PSD
+round trip that preserves groups, masks, and text.
+
+## Phase 3 — Online (share + templates only)
+
+- [ ] Client-side-encrypted share links (AES-GCM key in the URL fragment)
+- [ ] Sandboxed view-only share page
+- [ ] Template gallery with "Remix" deep links
+- [ ] TTL, quotas, abuse contact, and backups for the share service
+- [ ] Cloudflare Tunnel + cache in front of the R630 origin
+
+Exit: a project can be shared without an account and the server cannot read it.
+
+## Phase 4 — Ecosystem
+
+- [ ] Versioned plugin SDK (filter/tool/exporter/panel/command)
+- [ ] Sandboxed worker plugins and a static marketplace index
+- [ ] Scripting console over the command registry
+- [ ] OBS, deadplug broadcast, and PS/Figma bridges
+
+## Non-goals (for now)
+
+- Accounts, cloud sync, and real-time collaboration. They conflict with the
+  local-first promise and would dominate a quarter.
+- First-party telemetry. The hosted site may use Cloudflare's cookieless edge
+  analytics; project data never leaves the machine.
+- Server-side rendering of user projects.
+
+## Measures
+
+- Performance: ms/MP and first preview frame, tracked by `npm run bench`.
+- Reliability: cache-busted deploys, crash-free boot, offline start.
+- Product: first export per session, share-link opens, template remixes,
+  plugin installs (opt-in aggregate counts only).
