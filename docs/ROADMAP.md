@@ -24,9 +24,10 @@ the intent and the order.
 - [x] Exporter/importer manifests (#25)
 - [x] `register*` APIs with duplicate-id validation (#25)
 - [x] Command registry with `requiresDoc` (#25)
-- [ ] Enablement rules and undo transactions (#25)
+- [x] Basic enablement: `requiresDoc` and undo/redo state (#25)
+- [ ] Undo transactions and richer enablement (#25)
 - [ ] Worker RPC with typed messages, progress, and cancellation
-- [ ] `.dpx` migration table
+- [x] `.dpx` migration table
 
 Exit: a new filter, tool, and exporter can be added in one file without editing
 the shell, and the browser suite still passes.

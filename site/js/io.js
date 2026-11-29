@@ -330,9 +330,40 @@ function loadImageFromBytes(bytes) {
   });
 }
 
+/* ---- project migrations -------------------------------------------------
+   Each step upgrades the shape of doc.json one version at a time. The reader
+   below only ever builds a v4 tree; old projects are normalized first. */
+const MIGRATIONS = {
+  1: (meta) => ({ ...meta, version: 2 }),
+  2: (meta) => {
+    const layers = Array.isArray(meta.layers) ? meta.layers : [];
+    const index = Math.max(0, Math.min(layers.length - 1, Number(meta.activeIndex) || 0));
+    const layersTree = layers.map((layer) => ({ ...layer, clipped: !!layer.clipped }));
+    return {
+      ...meta,
+      version: 3,
+      layersTree,
+      activeId: layersTree[index]?.id ?? layersTree.at(-1)?.id ?? null,
+    };
+  },
+  3: (meta) => ({ ...meta, version: 4 }),
+};
+
+export function migrateMeta(meta) {
+  let next = meta;
+  let guard = 0;
+  while (next.version < FORMAT_VERSION) {
+    const step = MIGRATIONS[next.version];
+    if (!step) throw new Error('unsupported DEADPIXEL project version');
+    next = step(next);
+    if (++guard > FORMAT_VERSION + 1) throw new Error('DEADPIXEL project migration loop');
+  }
+  return next;
+}
+
 export async function docFromFiles(files) {
   if (!files || !files['doc.json']) throw new Error('not a DEADPIXEL file');
-  const meta = validateProjectMeta(JSON.parse(new TextDecoder().decode(files['doc.json'])));
+  const meta = migrateMeta(validateProjectMeta(JSON.parse(new TextDecoder().decode(files['doc.json']))));
   const doc = new Doc(meta.width, meta.height, { name: meta.name, bg: 'transparent' });
   for (const id of Array.isArray(meta.masks) ? meta.masks : []) {
     const bytes = files['masks/' + id + '.png']; if (!bytes) continue;
@@ -346,70 +377,50 @@ export async function docFromFiles(files) {
   }
   doc.layers = [];
   const applyCommon = (layer, le) => {
-    layer.visible = le.visible; layer.opacity = le.opacity;
-    layer.blend = le.blend; layer.locked = le.locked;
+    layer.visible = le.visible !== false;
+    layer.opacity = Number.isFinite(le.opacity) ? Math.max(0, Math.min(1, le.opacity)) : 1;
+    layer.blend = typeof le.blend === 'string' && le.blend ? le.blend : 'source-over';
+    layer.locked = !!le.locked;
     layer.effects = Array.isArray(le.effects) ? le.effects : [];
     if (Number.isFinite(le.signalSeed)) layer.signalSeed = le.signalSeed >>> 0;
   };
 
   let activeLayer;
-  if (meta.version >= 3) {
-    const buildNode = async (le) => {
-      let layer;
-      if (le.type === 'group') {
-        layer = new GroupLayer();
-        layer.name = le.name;
-        layer.expanded = le.expanded !== false;
-      } else if (le.type === 'adjust') {
-        layer = new AdjustLayer(le.filter, le.params && { ...le.params }, le.name);
-      } else if (le.type === 'text') {
-        layer = new TextLayer(meta.width, meta.height, { name: le.name, t: le.text });
-      } else {
-        layer = new Layer(meta.width, meta.height, le.name);
-        const bytes = files['layers/' + le.id + '.png'];
-        if (bytes) {
-          const img = await loadImageFromBytes(bytes);
-          layer.ctx.drawImage(img, 0, 0);
-        }
+  const buildNode = async (le) => {
+    let layer;
+    if (le.type === 'group') {
+      layer = new GroupLayer();
+      layer.name = le.name;
+      layer.expanded = le.expanded !== false;
+    } else if (le.type === 'adjust') {
+      layer = new AdjustLayer(le.filter, le.params && { ...le.params }, le.name);
+    } else if (le.type === 'text') {
+      layer = new TextLayer(meta.width, meta.height, { name: le.name, t: le.text });
+    } else {
+      layer = new Layer(meta.width, meta.height, le.name);
+      const bytes = files['layers/' + le.id + '.png'];
+      if (bytes) {
+        const img = await loadImageFromBytes(bytes);
+        layer.ctx.drawImage(img, 0, 0);
       }
-      if (!activeLayer && le.id === meta.activeId) activeLayer = layer;
-      if (layer.type === 'group') {
-        for (const child of le.children || []) layer.children.push(await buildNode(child));
-      }
-      applyCommon(layer, le);
-      layer.clipped = !!le.clipped;
-      if (le.mask && files['masks/' + le.mask + '.png']) {
-        const img = await loadImageFromBytes(files['masks/' + le.mask + '.png']);
-        layer.mask = decodeMaskCanvas(img, meta.width, meta.height);
-        layer.maskEnabled = le.maskEnabled !== false;
-        layer.maskRevision = 1;
-      }
-      return layer;
-    };
-    for (const le of meta.layersTree) doc.layers.push(await buildNode(le));
-  } else {
-    for (const le of meta.layers) {
-      let layer;
-      if (le.type === 'text') {
-        layer = new TextLayer(meta.width, meta.height, { name: le.name, t: le.text });
-      } else {
-        layer = new Layer(meta.width, meta.height, le.name);
-        const bytes = files['layers/' + le.id + '.png'];
-        if (bytes) {
-          const img = await loadImageFromBytes(bytes);
-          layer.ctx.drawImage(img, 0, 0);
-        }
-      }
-      applyCommon(layer, le);
-      doc.layers.push(layer);
     }
-  }
+    if (!activeLayer && le.id === meta.activeId) activeLayer = layer;
+    if (layer.type === 'group') {
+      for (const child of le.children || []) layer.children.push(await buildNode(child));
+    }
+    applyCommon(layer, le);
+    layer.clipped = !!le.clipped;
+    if (le.mask && files['masks/' + le.mask + '.png']) {
+      const img = await loadImageFromBytes(files['masks/' + le.mask + '.png']);
+      layer.mask = decodeMaskCanvas(img, meta.width, meta.height);
+      layer.maskEnabled = le.maskEnabled !== false;
+      layer.maskRevision = 1;
+    }
+    return layer;
+  };
+  for (const le of meta.layersTree) doc.layers.push(await buildNode(le));
   if (!doc.layers.length) doc.layers.push(new Layer(meta.width, meta.height, 'Background'));
-  if (meta.version >= 3) {
-    doc.setActiveId((activeLayer ?? doc.flatLayers.at(-1))?.id);
-  } else {
-    doc.activeIndex = Math.min(meta.activeIndex || 0, doc.layers.length - 1);
-  }
+  doc.setActiveId((activeLayer ?? doc.flatLayers.at(-1))?.id);
   doc.effects = Array.isArray(meta.effects) ? meta.effects : [];
   if (Number.isFinite(meta.signalSeed)) doc.signalSeed = meta.signalSeed >>> 0;
   doc.dirty = false;

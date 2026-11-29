@@ -783,8 +783,8 @@ export function buildCommands(app) {
     'file.export.layers': { label: 'Export Layers as ZIP…', key: null, run: needDoc(() => exportLayersDialog(app)) },
     'file.windows': { label: 'Get Windows App…', key: null, run: () => windowsDialog(app) },
 
-    'edit.undo': { label: 'Undo', key: 'Ctrl+Z', run: needDoc(() => { D().history.undo(); app.requestRender(); }) },
-    'edit.redo': { label: 'Redo', key: 'Ctrl+Shift+Z', run: needDoc(() => { D().history.redo(); app.requestRender(); }) },
+    'edit.undo': { label: 'Undo', key: 'Ctrl+Z', enabled: () => !!D()?.history.canUndo, run: needDoc(() => { D().history.undo(); app.requestRender(); }) },
+    'edit.redo': { label: 'Redo', key: 'Ctrl+Shift+Z', enabled: () => !!D()?.history.canRedo, run: needDoc(() => { D().history.redo(); app.requestRender(); }) },
     'edit.fill': { label: 'Fill With Foreground', key: null, run: needDoc(() => app.fillActive()) },
     'edit.clear': { label: 'Clear', key: 'Delete', run: needDoc(() => app.clearActive()) },
     'edit.copymerged': { label: 'Copy Merged', key: 'Ctrl+Shift+C', run: needDoc(async () => {
@@ -939,6 +939,7 @@ export function buildCommands(app) {
       key: command.key || null,
       run: command.run,
       requiresDoc: !!command.run?.requiresDoc,
+      enabled: typeof command.enabled === 'function' ? command.enabled : null,
     });
   }
   return registry.map;
@@ -1063,6 +1064,7 @@ export function buildPalette(app) {
         key: command.key || '',
         run: command.run,
         requiresDoc: !!command.requiresDoc,
+        enabled: typeof command.enabled === 'function' ? command.enabled : null,
       });
     }
     for (const tool of TOOLS) {
@@ -1129,14 +1131,16 @@ export function buildPalette(app) {
     }
     items.forEach((item, index) => {
       const locked = !app.doc && item.requiresDoc;
-      const row = el('button', 'palette-item' + (locked ? ' off' : ''));
+      const unavailable = !locked && item.enabled && !item.enabled();
+      const off = locked || unavailable;
+      const row = el('button', 'palette-item' + (off ? ' off' : ''));
       row.type = 'button';
       row.setAttribute('role', 'option');
       row.setAttribute('aria-selected', String(index === selected));
-      row.setAttribute('aria-disabled', String(locked));
+      row.setAttribute('aria-disabled', String(off));
       row.append(
         el('span', 'p-label', item.label),
-        el('span', 'p-group', locked ? 'NEEDS DOCUMENT' : item.group),
+        el('span', 'p-group', locked ? 'NEEDS DOCUMENT' : unavailable ? 'UNAVAILABLE' : item.group),
         el('span', 'p-key', item.key),
       );
       row.addEventListener('pointerenter', () => { selected = index; paint(); });
@@ -1166,6 +1170,11 @@ export function buildPalette(app) {
     if (!app.doc && item.requiresDoc) {
       close();
       toast('OPEN A DOCUMENT FIRST', true);
+      return;
+    }
+    if (item.enabled && !item.enabled()) {
+      close();
+      toast('DIRECTIVE UNAVAILABLE', true);
       return;
     }
     remember(item.id);

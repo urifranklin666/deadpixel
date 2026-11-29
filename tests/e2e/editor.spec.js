@@ -1421,3 +1421,17 @@ test('the command deck marks document-only commands before a document exists', a
   await expect(page.locator('.palette-item.off')).toHaveCount(0);
   await page.keyboard.press('Escape');
 });
+
+test('the deck disables undo until history exists', async ({ page }) => {
+  await page.evaluate(() => window.deadpixel.newDoc(16, 16, { name: 'HISTORY', bg: '#050505' }));
+  await page.keyboard.press('Control+k');
+  await page.locator('#palette-input').fill('undo');
+  await expect(page.locator('.palette-item.off').first()).toContainText('UNAVAILABLE');
+  await page.keyboard.press('Escape');
+
+  await page.evaluate(() => window.deadpixel.doc.addLayer());
+  await page.keyboard.press('Control+k');
+  await page.locator('#palette-input').fill('undo');
+  await expect(page.locator('.palette-item').first()).not.toHaveClass(/off/);
+  await page.keyboard.press('Escape');
+});
