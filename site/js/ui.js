@@ -431,6 +431,7 @@ async function templateGalleryDialog(app) {
     }
     const grid = el('div', 'template-grid');
     for (const template of templates) {
+      const cell = el('div', 'template-cell');
       const card = el('button', 'template-card');
       card.type = 'button';
       const image = el('img');
@@ -448,7 +449,19 @@ async function templateGalleryDialog(app) {
         state.chosen = template;
         document.querySelector('#dialogs .dlg-foot .btn.primary')?.click();
       });
-      grid.appendChild(card);
+      const copy = el('button', 'template-link', 'COPY LINK');
+      copy.type = 'button';
+      copy.addEventListener('click', async () => {
+        const link = `${location.origin}/?template=${template.id}`;
+        try {
+          await navigator.clipboard.writeText(link);
+          copy.textContent = 'LINK COPIED';
+        } catch (_) {
+          copy.textContent = link;
+        }
+      });
+      cell.append(card, copy);
+      grid.appendChild(cell);
     }
     body.appendChild(grid);
     return state;

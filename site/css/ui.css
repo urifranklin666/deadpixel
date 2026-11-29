@@ -898,3 +898,10 @@ body.share-error #share-title { color: var(--accent); }
 .template-card .template-note { font-size: 10.5px; line-height: 1.45; color: var(--ink-dim); }
 .template-card:hover { border-color: var(--accent); }
 @media (max-width: 620px) { .template-grid { grid-template-columns: 1fr; } }
+
+.template-cell { display: flex; flex-direction: column; }
+.template-link {
+  border: 1px solid #333; border-top: 0; background: #111; color: var(--ink-dim);
+  padding: 6px 9px; font: 9px/1 var(--mono); letter-spacing: .12em; cursor: pointer;
+}
+.template-link:hover { color: var(--accent); border-color: var(--accent); }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.14.0
+
+### Added
+
+- Template cards expose COPY LINK, producing a `?template=<id>` remix deep link without needing the gallery.
+- `npm run check:syntax` parses every first-party JavaScript module; CI runs it and `npm run verify` includes it. This catches syntax errors in generators, fixtures, and tools that the test suites never import.
+
 ## 2.13.0
 
 ### Added
