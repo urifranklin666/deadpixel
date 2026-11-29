@@ -1,8 +1,10 @@
 {
-  "version": "2.12.1",
-  "build": "77ab230",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.12.1",
+  "version": "2.13.0",
+  "build": "48e49dd",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.13.0",
   "notes": [
-    "The deploy build now versions the service-worker registration URL (sw.js?v=<release>). An unversioned /sw.js could be served from an old edge cache, leaving the previous worker active after an upgrade and silently keeping that worker's /v1 caching behavior. CI asserts the versioned registration."
+    "Built-in Signal Rack presets are now commands: they appear in the command deck as SIGNAL PRESET and under FILTER ▸ SIGNAL PRESETS. Applying one replaces the target rack in a single undo step.",
+    "/.well-known/security.txt points researchers at the private advisory form.",
+    "README carries the CI badge."
   ]
 }

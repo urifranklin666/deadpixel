@@ -707,6 +707,29 @@ export async function checkForUpdates(silent = false) {
   } catch (_) { if (!silent) toast('UPDATE CHECK FAILED', true); return false; }
 }
 
+/* Apply a built-in Signal Rack preset to the document (or the active layer)
+   without going through the panel. Used by the command deck and FILTER menu. */
+function applySignalPreset(app, action, layer = false) {
+  const D = app.doc;
+  if (!D) return;
+  const target = layer ? D.activeLayer : D;
+  if (!target) return;
+  const next = action.steps.map((step, index) => ({
+    id: 'fx_' + Date.now().toString(36) + '_' + index,
+    filter: step.filter,
+    params: { ...defaultParams(step.filter), ...(step.params || {}) },
+    enabled: step.enabled !== false,
+    locked: !!step.locked,
+    paramLocks: step.paramLocks || {},
+    mix: step.mix == null ? 1 : step.mix,
+  }));
+  const seed = Number.isFinite(action.seed) ? action.seed : target.signalSeed;
+  if (target === D) D.replaceEffects(next, 'Preset: ' + action.name, seed);
+  else D.replaceLayerEffects(target, next, 'Preset: ' + action.name, seed);
+  app.requestRender();
+  toast('PRESET PATCHED IN: ' + action.name);
+}
+
 /* ============================ commands ============================ */
 export function buildCommands(app) {
   const D = () => app.doc;
@@ -860,6 +883,14 @@ export function buildCommands(app) {
   for (const f of FILTERS) {
     cmds['fx.' + f.id] = { label: f.name + (f.params.length ? '…' : ''), key: null, run: needDoc(() => filterDialog(app, f.id)) };
   }
+  // built-in Signal Rack presets
+  for (const action of BUILTIN_ACTIONS) {
+    cmds['preset.' + action.id] = {
+      label: 'Signal Preset: ' + action.name,
+      key: null,
+      run: needDoc(() => applySignalPreset(app, action)),
+    };
+  }
   // adjustment layers (LAYER > New Adjustment Layer)
   for (const f of ADJUSTABLE) {
     cmds['adj.' + f.id] = { label: f.name + (f.params.length ? '…' : ''), key: null, run: needDoc(() => {
@@ -884,7 +915,7 @@ const MENU_LAYOUT = [
     { sub: 'LAYER MASK', items: ['layer.maskreveal', 'layer.maskhide', 'layer.maskfromsel', 'layer.maskhidefromsel', null, 'layer.masktoggle', 'layer.maskapply', 'layer.maskdelete'] },
     null, 'layer.merge', 'layer.rasterizegroup', 'layer.rasterize', null, 'layer.flatten']],
   ['SELECT', ['select.all', 'select.none', 'select.invert', null, 'select.feather', 'select.expand', 'select.contract', null, 'select.quickmask', 'select.bycolor']],
-  ['FILTER', ['filter.repeat', null, { sub: 'ALL FILTERS', items: () => FILTERS.filter(f => f.group === 'filter').map(f => 'fx.' + f.id) }]],
+  ['FILTER', ['filter.repeat', null, { sub: 'SIGNAL PRESETS', items: () => BUILTIN_ACTIONS.map(a => 'preset.' + a.id) }, null, { sub: 'ALL FILTERS', items: () => FILTERS.filter(f => f.group === 'filter').map(f => 'fx.' + f.id) }]],
   ['VIEW', ['view.zoomin', 'view.zoomout', 'view.fit', 'view.hundred', null, 'view.fullscreen']],
   ['HELP', ['help.commands', 'help.shortcuts', 'help.projectsettings', 'help.updates', 'help.diagnostics', 'help.report', null, 'help.about', 'file.windows', 'help.home']],
 ];
