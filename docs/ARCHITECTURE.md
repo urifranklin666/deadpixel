@@ -61,9 +61,9 @@ buffers. The history is capped by entry count and bytes, not time.
 | 4 | adjustment layers |
 
 The reader validates the app marker, version, dimensions, layer count, and node
-shape before constructing a document. Older writers still emit v2 when no tree
-features are used. New versions must add a migration, not a branch in
-`docFromFiles`.
+shape, then `migrateMeta` upgrades the metadata one version at a time
+(v1 → v2 → v3 → v4). `docFromFiles` only builds a v4 tree; old projects are
+normalized first. Older writers still emit v2 when no tree features are used.
 
 ## Workers
 

@@ -23,7 +23,7 @@ As of 2026-11-29.
 | Sharing | AES-GCM links, ciphertext-only service, TTL/quota/rate limits, revoke ledger, viewer, editor handoff |
 | Templates | six public starters, previews, gallery, `?template=<id>` links |
 | Ops | share health timer, Discord failure alerts, operations runbook, monitoring |
-| Quality | 71 unit tests, 56 browser tests, syntax gate, performance budgets |
+| Quality | 72 unit tests, 57 browser tests, syntax gate, performance budgets |
 
 ## Known limits
 

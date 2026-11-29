@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.18.0
+
+### Changed
+
+- The `.dpx` reader normalizes v1, v2, and v3 metadata through a migration table to v4, then runs a single tree builder. The flat-layer branch is gone.
+- Migration coverage checks active-layer selection, text layers, clipping defaults, and preserved seeds.
+- Undo and redo commands expose enablement; the command deck marks them UNAVAILABLE when history cannot move.
+
+### Fixed
+
+- Older `.dpx` metadata that omitted visibility, opacity, or blend now opens with sane defaults instead of hidden or zero-opacity layers.
+
 ## 2.17.0
 
 ### Changed

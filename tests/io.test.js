@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateProjectMeta } from '../site/js/io.js';
+import { validateProjectMeta, migrateMeta } from '../site/js/io.js';
 
 const valid = () => ({
   app: 'DEADPIXEL', version: 1, width: 1920, height: 1080,
@@ -135,4 +135,40 @@ test('v4 enforces the same node budget across the tree', () => {
   const tree = Array.from({ length: 257 }, (_, i) =>
     ({ id: 'N' + i, type: i % 2 ? 'raster' : 'adjust', filter: 'invert' }));
   assert.throws(() => validateProjectMeta({ ...valid4(), layersTree: tree }), /layer list/);
+});
+
+test('migrateMeta normalizes v1 and v2 projects into a v4 tree', () => {
+  const v1 = validateProjectMeta({
+    app: 'DEADPIXEL', version: 1, width: 10, height: 10, activeIndex: 1,
+    layers: [
+      { id: 'bg', type: 'raster', name: 'BG' },
+      { id: 'type', type: 'text', name: 'TYPE', text: { text: 'HI' } },
+    ],
+  });
+  const upgraded1 = migrateMeta(v1);
+  assert.equal(upgraded1.version, 4);
+  assert.equal(upgraded1.layersTree.length, 2);
+  assert.equal(upgraded1.layersTree[1].id, 'type');
+  assert.equal(upgraded1.activeId, 'type');
+  assert.equal(upgraded1.layersTree[0].clipped, false);
+
+  const v2 = validateProjectMeta({
+    app: 'DEADPIXEL', version: 2, width: 8, height: 8, activeIndex: 0,
+    layers: [{ id: 'only', type: 'raster', name: 'ONLY' }],
+    masks: [], effects: [], signalSeed: 7,
+  });
+  const upgraded2 = migrateMeta(v2);
+  assert.equal(upgraded2.version, 4);
+  assert.deepEqual(upgraded2.layersTree.map((layer) => layer.id), ['only']);
+  assert.equal(upgraded2.activeId, 'only');
+  assert.equal(upgraded2.signalSeed, 7);
+
+  const v3 = validateProjectMeta({
+    app: 'DEADPIXEL', version: 3, width: 8, height: 8, activeId: 'child',
+    layersTree: [{ id: 'group', type: 'group', children: [{ id: 'child', type: 'raster' }] }],
+  });
+  const upgraded3 = migrateMeta(v3);
+  assert.equal(upgraded3.version, 4);
+  assert.equal(upgraded3.layersTree[0].children[0].id, 'child');
+  assert.equal(upgraded3.activeId, 'child');
 });

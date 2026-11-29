@@ -1,10 +1,11 @@
 {
-  "version": "2.17.0",
-  "build": "9df7d45",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.17.0",
+  "version": "2.18.0",
+  "build": "117dbd7",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.18.0",
   "notes": [
-    "Exporters and importers are manifests in site/js/formats.js. Export commands, the export dialog (quality, extension, note), and the file-picker accept list now derive from those registries instead of hardcoded lists.",
-    "formats.js joins the service-worker shell.",
-    "Unit coverage for exporter encoders, importer extension resolution, and the generated accept list."
+    "The .dpx reader normalizes v1, v2, and v3 metadata through a migration table to v4, then runs a single tree builder. The flat-layer branch is gone.",
+    "Migration coverage checks active-layer selection, text layers, clipping defaults, and preserved seeds.",
+    "Undo and redo commands expose enablement; the command deck marks them UNAVAILABLE when history cannot move.",
+    "Older .dpx metadata that omitted visibility, opacity, or blend now opens with sane defaults instead of hidden or zero-opacity layers."
   ]
 }
