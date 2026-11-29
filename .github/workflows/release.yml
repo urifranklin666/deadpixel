@@ -53,7 +53,7 @@ jobs:
         run: node ../tools/version.mjs
       - run: npm ci
       - run: npm run dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: deadpixel-installer
           path: desktop/dist/DeadPixel-Setup-*.exe
