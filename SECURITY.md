@@ -25,7 +25,8 @@ In scope:
 - the Electron shell: navigation, window-open handling, local server, CSP
 - service worker cache poisoning or cross-release mixing
 - autosave and IndexedDB handling
-- future share-link encryption and the viewer sandbox
+- the encrypted share service (`server/share/`): ciphertext handling, TTL,
+  rate limits, delete tokens, and the static viewer sandbox
 
 Out of scope: denial of service through deliberately huge local files, browser
 zero-days, and the third-party Cloudflare beacon (report those upstream).
@@ -39,9 +40,15 @@ zero-days, and the third-party Cloudflare beacon (report those upstream).
 - `.dpx` input is validated for app marker, version, dimensions, layer count,
   node shape, and total size before document construction.
 - Hosted deploys are cache-busted per release and served with a strict CSP.
+- Share links are AES-GCM encrypted in the browser; the service stores only
+  ciphertext, a hash, an expiry, and a hashed delete token. The key travels in
+  the URL fragment and never reaches the server.
 
 ## Operational notes
 
 The production deploy runner is a separate `deadpixel-deploy` user on
-`deadplugdigital` with one sudoers rule (`systemctl reload nginx`) and group
-write access to the site directory. It runs only tag and manual release jobs.
+`deadplugdigital` with narrow sudoers rules (`systemctl reload nginx`,
+`systemctl restart deadpixel-share`) and group write access to the site and
+service directories. The share service runs as `deadpixel-share` with
+`ProtectSystem=strict`, `ProtectHome=true`, and write access only to
+`/srv/deadpixel-shares`. It runs only tag and manual release jobs.

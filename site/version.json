@@ -1,12 +1,15 @@
 {
-  "version": "2.3.0",
-  "build": "37db525",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.3.0",
+  "version": "2.4.0",
+  "build": "da6e0df",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.4.0",
   "notes": [
-    "EXPORT SELECTION (PNG): crops the flattened document to the active selection instead of exporting the whole canvas.",
-    "EXPORT LAYERS AS ZIP: every visible raster/text layer becomes an individual PNG inside one archive, with masks applied. Blend modes, opacity, clipping, and document effects are called out in the dialog because they need Flatten/Export PNG to bake.",
-    "Copy Merged (Ctrl+Shift+C): puts the composited frame on the clipboard as PNG.",
-    "Electron 45.5 and electron-builder 26.18 (Chromium 156) for the Windows shell; Playwright 1.65 for the browser suite.",
-    "GitHub Actions moved to checkout/setup-node 7, upload-artifact 7, and download-artifact 8."
+    "Share links: FILE ▸ Share Link… encrypts the project in the browser with AES-GCM and uploads only ciphertext. The result is a read-only transmission at /s/<id>#<key> with a 24-hour, 7-day, or 30-day expiry, a 64 MB cap, and no account.",
+    "Shared-transmission viewer: decrypts in the browser, renders the flattened frame, shows dimensions and expiry, and downloads the .dpx for local editing.",
+    "server/share/: a dependency-free Node service with TTL sweeps, per-IP rate limiting, a total-storage quota, opaque ids, hashed delete tokens, and no listing.",
+    "Unit coverage for the crypto round trip, wrong-key rejection, size cap, expiry, CORS, health, and delete flow; e2e coverage for the encrypted upload and the viewer.",
+    "The About box and README now say plainly that nothing leaves the machine unless you create an encrypted share link.",
+    "Release deploys sync and restart the share service next to the static site.",
+    "The server stores ciphertext, a SHA-256, an expiry, and a hashed delete token. The fragment key never reaches the server.",
+    "Share pages are noindex, same-origin, and covered by the strict CSP."
   ]
 }

@@ -1219,3 +1219,83 @@ test('layer export zips visible leaves and selection export crops to bounds', as
   expect(pngBytes.readUInt32BE(16)).toBe(10);
   expect(pngBytes.readUInt32BE(20)).toBe(7);
 });
+
+test('share links encrypt before upload and return a keyed link', async ({ page }) => {
+  await page.evaluate(() => window.deadpixel.newDoc(24, 16, { name: 'SHARE', bg: '#050505' }));
+  let posted = null;
+  const id = 'A'.repeat(22);
+  await page.route('**/v1/share', async (route) => {
+    posted = route.request().postDataBuffer();
+    await route.fulfill({
+      status: 201,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id,
+        bytes: posted?.length || 0,
+        expires: new Date(Date.now() + 3600_000).toISOString(),
+        deleteToken: 'test-token',
+      }),
+    });
+  });
+
+  await page.evaluate(() => window.deadpixel.cmd['file.share'].run());
+  await page.getByRole('button', { name: 'Create Link' }).click();
+  const link = await page.locator('#share-link').inputValue();
+
+  expect(link).toContain(`/s/${id}#`);
+  expect(link).toMatch(/#[A-Za-z0-9_-]{40,}/);
+  expect(posted).not.toBeNull();
+  expect(posted.subarray(0, 2).toString('latin1')).not.toBe('PK');
+  expect(posted.length).toBeGreaterThan(100);
+  await page.getByRole('button', { name: 'Close' }).click();
+});
+
+test('the shared-transmission viewer decrypts and renders a read-only copy', async ({ page }) => {
+  const id = 'B'.repeat(22);
+  const data = await page.evaluate(async () => {
+    const app = window.deadpixel;
+    app.newDoc(48, 32, { name: 'LIVE SHARE', bg: '#050505' });
+    const layer = app.doc.activeLayer;
+    layer.ctx.fillStyle = '#ff2233';
+    layer.ctx.fillRect(2, 2, 20, 12);
+    app.doc.changed();
+    const [{ saveDpx }, { encryptShare }] = await Promise.all([
+      import('/js/io.js'),
+      import('/js/share.js'),
+    ]);
+    const blob = await saveDpx(app.doc);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const { payload, keyText } = await encryptShare(bytes);
+    let binary = '';
+    for (const byte of payload) binary += String.fromCharCode(byte);
+    return { key: keyText, payload: btoa(binary) };
+  });
+
+  await page.evaluate(async () => {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(registrations.map((registration) => registration.unregister()));
+  });
+  await page.route('**/v1/share/' + id, (route) => route.fulfill({
+    status: 200,
+    headers: {
+      'content-type': 'application/octet-stream',
+      'x-share-expires': new Date(Date.now() + 3600_000).toISOString(),
+    },
+    body: Buffer.from(data.payload, 'base64'),
+  }));
+
+  await page.goto('/s/' + id + '#' + data.key);
+  await expect(page.locator('#share-title')).toHaveText('LIVE SHARE');
+  await expect(page.locator('#share-meta')).toContainText('48×32');
+  const drawn = await page.evaluate(() => {
+    const canvas = document.querySelector('#share-view');
+    return { width: canvas.width, height: canvas.height };
+  });
+  expect(drawn.width).toBeGreaterThan(0);
+  expect(drawn.height).toBeGreaterThan(0);
+  await expect(page.locator('#share-download')).toBeVisible();
+
+  await page.goto('/s/' + id + '#' + data.key.slice(0, 20) + 'A');
+  await page.reload();
+  await expect(page.locator('#share-title')).toHaveText('KEY REJECTED');
+});

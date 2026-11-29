@@ -4,7 +4,8 @@ import { BLEND_MODES, Selection, hexToRgb, rgbToHex, hsvToRgb, rgbToHsv, clamp, 
 import { TOOLS, toolById, iconSvg } from './tools.js';
 import { BRUSH_PRESETS, renderTip, STAMPS, renderStamp } from './brushes.js';
 import { FILTERS, filterById, defaultParams, applyFilterToLayer, applyFilterToLayerAsync, processFilterPixelsAsync, BUILTIN_ACTIONS, seeded, processingStats } from './filters.js';
-import { saveProjectFile, openDpx, exportDoc, exportLayersZip, copyMergedToClipboard, downloadBlob, loadImageFile, docFromImage } from './io.js';
+import { saveProjectFile, saveDpx, openDpx, exportDoc, exportLayersZip, copyMergedToClipboard, downloadBlob, loadImageFile, docFromImage } from './io.js';
+import { SHARE_MAX_BYTES, SHARE_TTL_HOURS, encryptShare, uploadShare, shareLink } from './share.js';
 import { APP_VERSION, BUILD_ID, INSTALLER_URL, RELEASE_URL, UPDATE_ENDPOINT } from './version.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -387,13 +388,80 @@ async function exportLayersDialog(app) {
   }
 }
 
+/* ---- share ---- */
+async function shareDialog(app) {
+  const D = app.doc;
+  if (!navigator.onLine) {
+    toast('SHARING NEEDS A NETWORK — THE PROJECT STAYS LOCAL', true);
+    return;
+  }
+  const ttlHours = await dialog('SHARE TRANSMISSION', (body) => {
+    body.appendChild(el('div', 'dlg-note',
+      'Encrypts this project in the browser, uploads ciphertext, and returns a link. ' +
+      'The key stays in the URL fragment and never reaches the server. Anyone with the link ' +
+      'can open a read-only copy until it expires.'));
+    const ttl = el('select');
+    for (const hours of SHARE_TTL_HOURS) {
+      const option = el('option', null, hours === 24 ? '24 hours' : hours === 168 ? '7 days' : '30 days');
+      option.value = String(hours);
+      ttl.appendChild(option);
+    }
+    ttl.value = '168';
+    body.appendChild(row('Expires', ttl));
+    body.appendChild(el('div', 'dlg-note',
+      `Payload limit ${Math.round(SHARE_MAX_BYTES / 1024 / 1024)} MB. Documents with many painted masks may not fit.`));
+    return { ttl };
+  }, [
+    { label: 'Cancel' },
+    { label: 'Create Link', primary: true, value: (controls) => parseInt(controls.ttl.value, 10) },
+  ]);
+  if (!ttlHours) return;
+
+  try {
+    toast('PACKING PROJECT…');
+    const blob = await saveDpx(D);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    if (bytes.length > SHARE_MAX_BYTES) throw new Error('PROJECT TOO LARGE FOR A SHARE LINK');
+    const { payload, keyText } = await encryptShare(bytes);
+    const result = await uploadShare(payload, { ttlHours });
+    const link = shareLink(result.id, keyText);
+    await dialog('LINK ARMED', (body) => {
+      body.appendChild(el('div', 'dlg-note',
+        `Read-only copy available until ${new Date(result.expires).toLocaleString()}. The server stores ciphertext only.`));
+      const input = el('input');
+      input.type = 'text';
+      input.id = 'share-link';
+      input.className = 'grow';
+      input.readOnly = true;
+      input.value = link;
+      input.addEventListener('focus', () => input.select());
+      body.appendChild(input);
+      const copy = el('button', 'btn primary', 'COPY LINK');
+      copy.type = 'button';
+      copy.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(link);
+          else { input.select(); document.execCommand('copy'); }
+          copy.textContent = 'COPIED';
+        } catch (_) {
+          input.select();
+          copy.textContent = 'SELECTED — CTRL+C';
+        }
+      });
+      body.appendChild(copy);
+    }, [{ label: 'Close', primary: true, value: () => true }]);
+  } catch (error) {
+    toast(error?.message || 'SHARE FAILED', true);
+  }
+}
+
 /* ---- about / shortcuts / windows ---- */
 function aboutDialog() {
   dialog('ABOUT', (body) => {
     body.appendChild(el('div', 'about-hero', 'DEAD<em>PIXEL</em>'));
     body.appendChild(el('div', 'about-osd', 'LOCAL-FIRST IMAGE EDITOR · v' + APP_VERSION + ' · BUILD ' + BUILD_ID));
     body.appendChild(el('div', 'dlg-note',
-      'A full-blooded editor running entirely in your browser — layer groups, masks, clipping masks and blend modes included. Nothing you make here ever leaves your machine — no uploads, no accounts, no telemetry. Just you and the pixels.<br><br>' +
+      'A full-blooded editor running entirely in your browser — layer groups, masks, clipping masks and blend modes included. Nothing you make here leaves your machine unless you deliberately create an encrypted share link; even then the server only stores ciphertext. No accounts, no telemetry. Just you and the pixels.<br><br>' +
       'By <a href="https://deadplug.digital" target="_blank" rel="noopener">deadplug.digital</a> · CH.404'));
   }, [{ label: 'Close', primary: true, value: () => true }]);
 }
@@ -535,6 +603,7 @@ export function buildCommands(app) {
         D()._fileHandle = result.handle; D().dirty = false; app.refreshTitle(); toast('PROJECT SAVED AS ' + (result.handle?.name || 'DOWNLOAD'));
       } catch (error) { if (error?.name !== 'AbortError') toast('PROJECT SAVE FAILED', true); }
     })},
+    'file.share': { label: 'Share Link…', key: null, run: needDoc(() => shareDialog(app)) },
     'file.export.png': { label: 'Export PNG…', key: 'Ctrl+Shift+E', run: needDoc(() => exportDialog(app, 'png')) },
     'file.export.jpeg': { label: 'Export JPEG…', key: null, run: needDoc(() => exportDialog(app, 'jpeg')) },
     'file.export.webp': { label: 'Export WebP…', key: null, run: needDoc(() => exportDialog(app, 'webp')) },
@@ -676,7 +745,7 @@ export function buildCommands(app) {
 }
 
 const MENU_LAYOUT = [
-  ['FILE', ['file.new', 'file.open', 'file.place', null, 'file.save', 'file.saveas', null, 'file.export.png', 'file.export.jpeg', 'file.export.webp', null, 'file.export.selpng', 'file.export.layers', null, 'file.windows']],
+  ['FILE', ['file.new', 'file.open', 'file.place', null, 'file.save', 'file.saveas', 'file.share', null, 'file.export.png', 'file.export.jpeg', 'file.export.webp', null, 'file.export.selpng', 'file.export.layers', null, 'file.windows']],
   ['EDIT', ['edit.undo', 'edit.redo', null, 'edit.fill', 'edit.clear', 'edit.copymerged', null, 'edit.transform']],
   ['IMAGE', ['image.size', 'image.canvas', 'image.cropsel', null,
     { sub: 'ADJUSTMENTS', items: () => FILTERS.filter(f => f.group === 'adjust').map(f => 'fx.' + f.id) },

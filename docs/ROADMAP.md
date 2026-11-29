@@ -43,11 +43,11 @@ round trip that preserves groups, masks, and text.
 
 ## Phase 3 — Online (share + templates only)
 
-- [ ] Client-side-encrypted share links (AES-GCM key in the URL fragment)
-- [ ] Sandboxed view-only share page
+- [x] Client-side-encrypted share links (AES-GCM key in the URL fragment)
+- [x] Sandboxed view-only share page
 - [ ] Template gallery with "Remix" deep links
-- [ ] TTL, quotas, abuse contact, and backups for the share service
-- [ ] Cloudflare Tunnel + cache in front of the R630 origin
+- [x] TTL, quotas, rate limits, and cleanup for the share service
+- [x] Cloudflare Tunnel + cache in front of the R630 origin
 
 Exit: a project can be shared without an account and the server cannot read it.
 

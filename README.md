@@ -2,6 +2,8 @@
 
 DEADPIXEL is a local-first raster editor for the browser and Windows. It includes layers, selections, brushes, text, filters, configurable multi-snapshot crash recovery, offline PWA support, native Save/Save As where supported, managed recent projects, and a nondestructive Signal Rack with painted masks, module-stage caching, and worker-backed document or per-layer processing.
 
+It can also publish a read-only, client-side-encrypted share link: the browser encrypts the project, the server stores ciphertext, and the key never leaves the URL fragment.
+
 ## Development
 
 Serve `site/` with production headers (CSP included), or run the Electron shell:
@@ -46,7 +48,10 @@ symlink. `site-rollback` reverses it; the last five releases are kept.
 
 Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`: verification, the
 Windows installer, the GitHub release, and the site deploy on the repo's
-self-hosted `deadpixel` runner. Pull requests and `master` run CI only.
+self-hosted `deadpixel` runner. The same job syncs `server/share/` into
+`/opt/deadpixel-share` and restarts the `deadpixel-share` unit. nginx proxies
+`/v1/` to it and serves `/s/<id>` from `share.html`. Pull requests and `master`
+run CI only.
 
 
 ## Project format
@@ -56,6 +61,7 @@ self-hosted `deadpixel` runner. Pull requests and `master` run CI only.
 ## Privacy
 
 All editing and recovery data stays on the local machine. DEADPIXEL has no
-account system, uploads, or first-party telemetry. The hosted site may use
-Cloudflare's cookieless edge analytics for page views; project contents are
-never sent anywhere.
+account system and no first-party telemetry. A share link is opt-in: the browser
+encrypts the project, the service stores ciphertext it cannot read, and the key
+stays in the URL fragment. The hosted site may use Cloudflare's cookieless edge
+analytics for page views; project contents are never sent anywhere by default.
