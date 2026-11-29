@@ -1,0 +1,46 @@
+name: Feature request
+description: Propose a capability, workflow, or integration.
+labels: [needs-triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What can't you do today, or what costs too much time?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: The proposal
+      description: How should it work? Reference the glossary terms (Signal Rack, painted mask, adjustment layer, command deck).
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Canvas / compositor / performance
+        - Tools / brushes / selections
+        - Filters / Signal Rack
+        - Layers / masks / document model
+        - Text / vector / type
+        - Import / export / color
+        - UI / command deck / panels
+        - Build / deploy / PWA / desktop
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Existing workarounds, other editors, or why a plugin would be better.
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Constraints
+      options:
+        - label: Must work fully offline
+        - label: Must not send project data to a server
+        - label: Should stay within the current .dpx format

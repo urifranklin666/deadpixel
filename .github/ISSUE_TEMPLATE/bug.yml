@@ -1,0 +1,55 @@
+name: Bug report
+description: Something broke, flatlined, or lied about its version.
+labels: [needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not attach private images or `.dpx` files. A synthetic document is enough.
+        Security issues go through Security → Report a vulnerability, not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, and what did the app do instead?
+      placeholder: Steps, clicks, keys, and the exact result.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and build
+      description: Help → About, or the `/version.json` contents.
+      placeholder: v2.2.0 · build 124dfc8
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where
+      options:
+        - Hosted (deadpixel.deadplug.digital)
+        - Installed PWA
+        - Windows installer
+        - Local dev server
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser / OS
+      placeholder: Chrome 151 on Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Help → Export Diagnostics, then paste the JSON. It contains no pixels or filenames.
+      render: json
