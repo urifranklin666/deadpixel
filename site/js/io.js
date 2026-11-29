@@ -425,33 +425,28 @@ export async function openDpx(arrayBuffer) {
 }
 
 /* ---- export ---- */
-export function exportDoc(doc, format = 'png', quality = .92, rect = null) {
+export function exportDoc(doc, format = 'png', quality = .92, rect = null, scale = 1) {
+  const factor = [1, 2, 4].includes(scale) ? scale : 1;
+  const bg = format === 'jpeg' ? '#ffffff' : null;
+  const full = doc.flattenedCanvas(bg);
+  const x = rect ? Math.max(0, Math.min(doc.width - 1, Math.round(rect.x))) : 0;
+  const y = rect ? Math.max(0, Math.min(doc.height - 1, Math.round(rect.y))) : 0;
+  const w = rect ? Math.max(1, Math.min(doc.width - x, Math.round(rect.w))) : doc.width;
+  const h = rect ? Math.max(1, Math.min(doc.height - y, Math.round(rect.h))) : doc.height;
+  const outW = Math.max(1, Math.round(w * factor));
+  const outH = Math.max(1, Math.round(h * factor));
+  const canvas = makeCanvas(outW, outH);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = factor !== 1;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(full, x, y, w, h, 0, 0, outW, outH);
+
   if (format === 'psd') {
-    const full = doc.flattenedCanvas(null);
-    let canvas = full;
-    if (rect) {
-      const x = Math.max(0, Math.min(doc.width - 1, Math.round(rect.x)));
-      const y = Math.max(0, Math.min(doc.height - 1, Math.round(rect.y)));
-      const w = Math.max(1, Math.min(doc.width - x, Math.round(rect.w)));
-      const h = Math.max(1, Math.min(doc.height - y, Math.round(rect.h)));
-      canvas = makeCanvas(w, h);
-      canvas.getContext('2d').drawImage(full, x, y, w, h, 0, 0, w, h);
-    }
-    const data = canvas.getContext('2d', { willReadFrequently: true })
-      .getImageData(0, 0, canvas.width, canvas.height).data;
-    const bytes = encodePsd({ width: canvas.width, height: canvas.height, data });
+    const data = ctx.getImageData(0, 0, outW, outH).data;
+    const bytes = encodePsd({ width: outW, height: outH, data });
     return Promise.resolve(new Blob([bytes], { type: 'image/vnd.adobe.photoshop' }));
   }
   const mime = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' }[format];
-  const bg = format === 'jpeg' ? '#ffffff' : null;
-  const full = doc.flattenedCanvas(bg);
-  if (!rect) return new Promise((resolve) => full.toBlob(resolve, mime, quality));
-  const x = Math.max(0, Math.min(doc.width - 1, Math.round(rect.x)));
-  const y = Math.max(0, Math.min(doc.height - 1, Math.round(rect.y)));
-  const w = Math.max(1, Math.min(doc.width - x, Math.round(rect.w)));
-  const h = Math.max(1, Math.min(doc.height - y, Math.round(rect.h)));
-  const canvas = makeCanvas(w, h);
-  canvas.getContext('2d').drawImage(full, x, y, w, h, 0, 0, w, h);
   return new Promise((resolve) => canvas.toBlob(resolve, mime, quality));
 }
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.10.0
+
+### Added
+
+- Export scale: the export dialog offers 1×, 2×, and 4× for PNG, JPEG, WebP, and PSD, including selection crops. 2×/4× resample with high-quality smoothing and the dialog reports the output size.
+- `site/robots.txt` disallows `/s/` and `/v1/` so shared transmissions and the API are not crawled.
+
+### Changed
+
+- PSD export uses the same crop/scale pipeline as the raster formats.
+- The share service unit has a five-minute health timer that alerts Discord once on a transition, and the release deploy already restarts the unit.
+
 ## 2.9.0
 
 ### Added

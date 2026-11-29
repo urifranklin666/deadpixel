@@ -338,6 +338,13 @@ async function exportDialog(app, format, rect = null) {
     const name = el('input'); name.type = 'text';
     name.value = (D.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'deadpixel') + (rect ? '-selection' : '');
     body.appendChild(row('Filename', name));
+    const scale = el('select');
+    for (const factor of [1, 2, 4]) {
+      const option = el('option', null, factor + '×');
+      option.value = String(factor);
+      scale.appendChild(option);
+    }
+    body.appendChild(row('Scale', scale));
     let q = null;
     if (format === 'jpeg' || format === 'webp') {
       q = el('input'); q.type = 'range'; q.min = 10; q.max = 100; q.value = 92; q.className = 'grow';
@@ -350,13 +357,13 @@ async function exportDialog(app, format, rect = null) {
     }
     body.appendChild(el('div', 'dlg-note',
       `${rect ? String(rect.w) + '×' + String(rect.h) + 'px selection from ' : ''}${D.width}×${D.height}px, ${format === 'psd' ? 'flattened 8-bit RGBA composite' : 'flattened' + (format === 'jpeg' ? ' on white' : '')}`));
-    return { name, q };
+    return { name, q, scale };
   }, [
     { label: 'Cancel' },
-    { label: 'Export', primary: true, value: (c) => ({ name: c.name.value || 'deadpixel', q: c.q ? parseInt(c.q.value) / 100 : .92 }) },
+    { label: 'Export', primary: true, value: (c) => ({ name: c.name.value || 'deadpixel', q: c.q ? parseInt(c.q.value) / 100 : .92, scale: parseInt(c.scale.value, 10) }) },
   ]);
   if (res) {
-    const blob = await exportDoc(D, format, res.q, rect);
+    const blob = await exportDoc(D, format, res.q, rect, res.scale);
     const ext = format === 'jpeg' ? 'jpg' : format;
     downloadBlob(blob, res.name + '.' + ext);
     toast('EXPORTED ' + res.name + '.' + ext);

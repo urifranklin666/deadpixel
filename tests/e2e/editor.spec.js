@@ -1375,3 +1375,21 @@ test('PSD export writes a valid 8BPS composite', async ({ page }) => {
   expect(bytes.readUInt32BE(14)).toBe(2);
   expect(bytes.readUInt32BE(18)).toBe(3);
 });
+
+test('export scale doubles the flattened PNG', async ({ page }) => {
+  await page.evaluate(() => {
+    const app = window.deadpixel;
+    app.newDoc(4, 3, { name: 'SCALE OUT', bg: '#050505' });
+    app.doc.activeLayer.ctx.fillStyle = '#ff2233';
+    app.doc.activeLayer.ctx.fillRect(0, 0, 2, 2);
+    app.doc.changed();
+  });
+  const downloadPromise = page.waitForEvent('download');
+  await page.evaluate(() => window.deadpixel.cmd['file.export.png'].run());
+  await page.locator('.dlg-row select').selectOption('2');
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const download = await downloadPromise;
+  const bytes = readFileSync(await download.path());
+  expect(bytes.readUInt32BE(16)).toBe(8);
+  expect(bytes.readUInt32BE(20)).toBe(6);
+});
