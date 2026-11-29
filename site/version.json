@@ -1,12 +1,12 @@
 {
-  "version": "2.6.0",
-  "build": "588f76e",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.6.0",
+  "version": "2.7.0",
+  "build": "6e93daf",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.7.0",
   "notes": [
-    "Contaminated archive: six public .dpx starters with previews — Midnight Broadcast, Xerox Gospel, Signal Lost, Poster 18×24, Story 1080×1920, and Sticker Sheet.",
-    "FILE ▸ New From Template… and a TEMPLATES launch-bay action open the archive grid; selecting a card replaces the document with the starter.",
-    "tools/make-templates.mjs regenerates the .dpx files, previews, and index.json from the editor itself.",
-    "The launch-bay primary actions wrap so the third action fits narrower screens.",
-    "The template archive is served from site/templates/ and cached on demand; it is not precached into the service worker shell."
+    "Flattened PSD import: 8- and 16-bit RGB or grayscale Photoshop files, raw or PackBits RLE, opened as a document or placed as a layer. PSB, CMYK, indexed, Lab, and ZIP-compressed image data are rejected with explicit messages.",
+    "site/js/psd.js reads the header, skips color/resources/layer sections, decodes channel planes, and composites RGBA without external dependencies.",
+    "Unit fixtures cover raw, RLE, grayscale, 16-bit, and malformed files; e2e opens a 2×2 PSD and checks the first pixel.",
+    "File pickers, drag-and-drop, and the launch bay accept .psd; the parser is part of the service-worker shell.",
+    "The import path explains that PSD opens as a flattened composite, not a layer tree."
   ]
 }

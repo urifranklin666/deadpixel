@@ -3,7 +3,7 @@
 import { Doc, Layer, TextLayer, clamp, makeCanvas, Selection } from './engine.js';
 import { TOOLS, toolById, transformTool } from './tools.js';
 import * as UI from './ui.js';
-import { openDpx, loadImageFile, docFromImage, autosave, loadAutosaves, clearAutosave, deleteAutosave, docFromFiles, setAutosaveReporter, rememberRecentProject, listRecentProjects, fileFromRecentProject, updateRecentProject, forgetRecentProject } from './io.js';
+import { openDpx, loadImageFile, docFromImage, docFromPsd, autosave, loadAutosaves, clearAutosave, deleteAutosave, docFromFiles, setAutosaveReporter, rememberRecentProject, listRecentProjects, fileFromRecentProject, updateRecentProject, forgetRecentProject } from './io.js';
 import { processSignalStack, processSignalStackAsync } from './filters.js';
 import { APP_VERSION } from './version.js';
 
@@ -613,7 +613,7 @@ class App {
           multiple: false,
           types: [
             { description: 'DEADPIXEL project', accept: { 'application/zip': ['.dpx'] } },
-            { description: 'Images', accept: { 'image/*': ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.svg'] } },
+            { description: 'Images', accept: { 'image/*': ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.svg', '.psd'] } },
           ],
         });
         const file = await handle.getFile();
@@ -623,7 +623,7 @@ class App {
     }
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.dpx,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml';
+    input.accept = '.dpx,.psd,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml,image/vnd.adobe.photoshop';
     input.addEventListener('change', () => {
       if (input.files[0]) this.openFile(input.files[0], asLayer);
     });
@@ -640,9 +640,24 @@ class App {
         this.toast('PROJECT LOADED: ' + doc.name);
         return;
       }
+      if (file.name.toLowerCase().endsWith('.psd')) {
+        const imported = docFromPsd(await file.arrayBuffer(), file.name.replace(/\.psd$/i, '').toUpperCase());
+        if (asLayer && this.doc) {
+          const D = this.doc;
+          const layer = new Layer(D.width, D.height, imported.name.slice(0, 24));
+          const scale = Math.min(1, D.width / imported.width, D.height / imported.height);
+          const w = imported.width * scale, h = imported.height * scale;
+          layer.ctx.drawImage(imported.layers[0].canvas, (D.width - w) / 2, (D.height - h) / 2, w, h);
+          D.addLayer(layer);
+          this.toast('PSD IMPORTED AS LAYER (FLATTENED)');
+        } else {
+          this.attachDoc(imported);
+          this.toast('PSD OPENED (FLATTENED) · ' + imported.width + '×' + imported.height);
+        }
+        return;
+      }
       const img = await loadImageFile(file);
-      if (asLayer && this.doc) {
-        const D = this.doc;
+      if (asLayer && this.doc) {        const D = this.doc;
         const l = new Layer(D.width, D.height, file.name.replace(/\.[^.]+$/, '').slice(0, 24));
         const scale = Math.min(1, D.width / img.naturalWidth, D.height / img.naturalHeight);
         const w = img.naturalWidth * scale, h = img.naturalHeight * scale;

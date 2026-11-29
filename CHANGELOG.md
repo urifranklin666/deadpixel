@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.7.0
+
+### Added
+
+- Flattened PSD import: 8- and 16-bit RGB or grayscale Photoshop files, raw or PackBits RLE, opened as a document or placed as a layer. PSB, CMYK, indexed, Lab, and ZIP-compressed image data are rejected with explicit messages.
+- `site/js/psd.js` reads the header, skips color/resources/layer sections, decodes channel planes, and composites RGBA without external dependencies.
+- Unit fixtures cover raw, RLE, grayscale, 16-bit, and malformed files; e2e opens a 2×2 PSD and checks the first pixel.
+
+### Changed
+
+- File pickers, drag-and-drop, and the launch bay accept `.psd`; the parser is part of the service-worker shell.
+- The import path explains that PSD opens as a flattened composite, not a layer tree.
+
 ## 2.6.0
 
 ### Added
