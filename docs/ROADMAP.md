@@ -38,7 +38,7 @@ the shell, and the browser suite still passes.
 - [ ] 16-bit/float pipeline and ICC color management; CMYK preview
 - [x] Batch export: selection PNG, layer ZIP, copy merged
 - [ ] Recorded actions
-- [ ] Performance budgets enforced in CI
+- [x] Performance budgets enforced in CI
 
 Exit: 4K/8-layer cached composite under 16 ms, full under 100 ms, and a PSD
 round trip that preserves groups, masks, and text.

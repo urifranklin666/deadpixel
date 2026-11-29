@@ -68,7 +68,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node benchmarks/processing.bench.js
+      - run: npx playwright install --with-deps chromium
+      - run: npm run bench:ci
 
   build:
     name: deploy build

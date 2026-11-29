@@ -1,0 +1,11 @@
+{
+  "processingMsPerMP": {
+    "1080p": 400,
+    "4K": 400
+  },
+  "browserMs": {
+    "composite": 3000,
+    "cached": 800,
+    "preview": 3000
+  }
+}

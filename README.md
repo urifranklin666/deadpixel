@@ -18,7 +18,8 @@ Run verification from the repository root:
 ```sh
 npm install
 npm run verify      # version truth + unit + browser suites
-npm run bench
+npm run bench       # human-readable benchmarks
+npm run bench:ci    # budgets: fails on an order-of-magnitude regression
 ```
 
 Build the Windows installer from `desktop/` with `npm run dist`.
