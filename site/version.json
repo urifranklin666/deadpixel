@@ -1,10 +1,9 @@
 {
-  "version": "2.13.0",
-  "build": "48e49dd",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.13.0",
+  "version": "2.14.0",
+  "build": "9adc855",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.14.0",
   "notes": [
-    "Built-in Signal Rack presets are now commands: they appear in the command deck as SIGNAL PRESET and under FILTER ▸ SIGNAL PRESETS. Applying one replaces the target rack in a single undo step.",
-    "/.well-known/security.txt points researchers at the private advisory form.",
-    "README carries the CI badge."
+    "Template cards expose COPY LINK, producing a ?template=<id> remix deep link without needing the gallery.",
+    "npm run check:syntax parses every first-party JavaScript module; CI runs it and npm run verify includes it. This catches syntax errors in generators, fixtures, and tools that the test suites never import."
   ]
 }
