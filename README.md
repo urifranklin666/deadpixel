@@ -42,7 +42,8 @@ so the cache name always matches the commit that is actually live.
 ## Deployment
 
 Production is `https://deadpixel.deadplug.digital`, served by nginx on the
-`deadplugdigital` host behind a Cloudflare tunnel. `npm run build` writes
+`deadplugdigital` host behind a Cloudflare tunnel. GitHub Pages is retired; the
+legacy `gh-pages` mirror was removed. `npm run build` writes
 `dist/` with a `?v=<version>-<sha>` query on every local module, stylesheet,
 worker, and font so the edge cannot pair a new document with stale code.
 Releases are atomic: `site-deploy` rsyncs `dist/` into

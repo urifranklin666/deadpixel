@@ -42,7 +42,7 @@ async function boot() {
   setStatus('DECRYPTING…', 'The server only ever saw ciphertext.');
   let response;
   try {
-    response = await fetch('/v1/share/' + id, { cache: 'no-store' });
+    response = await fetch('/v1/share/' + id + '?t=' + Date.now(), { cache: 'no-store' });
   } catch (_) {
     setStatus('SIGNAL LOST', 'The share service is unreachable.', true);
     return;

@@ -1065,7 +1065,7 @@ async function boot() {
     if (!key) { app.toast('SHARED TRANSMISSION HAS NO KEY', true); return; }
     try {
       app.toast('OPENING SHARED TRANSMISSION…');
-      const response = await fetch('/v1/share/' + id, { cache: 'no-store' });
+      const response = await fetch('/v1/share/' + id + '?t=' + Date.now(), { cache: 'no-store' });
       if (!response.ok) throw new Error(response.status === 410 ? 'SHARED TRANSMISSION EXPIRED' : 'SHARED TRANSMISSION GONE');
       const bytes = await decryptShare(new Uint8Array(await response.arrayBuffer()), key);
       const doc = await openDpx(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
