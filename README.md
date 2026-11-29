@@ -4,11 +4,11 @@ DEADPIXEL is a local-first raster editor for the browser and Windows. It include
 
 ## Development
 
-Serve `site/` from a local HTTP server, or run the Electron shell:
+Serve `site/` with production headers (CSP included), or run the Electron shell:
 
 ```sh
-cd desktop
-npm start
+npm run serve
+cd desktop && npm start
 ```
 
 Run verification from the repository root:
@@ -37,10 +37,12 @@ so the cache name always matches the commit that is actually live.
 ## Deployment
 
 Production is `https://deadpixel.deadplug.digital`, served by nginx on the
-`deadplugdigital` host behind a Cloudflare tunnel. Releases are atomic:
-`site-deploy` rsyncs `site/` into `/srv/www/deadpixel.deadplug.digital/releases/<UTC>`
-and flips the `current` symlink. `site-rollback` reverses it; the last five
-releases are kept.
+`deadplugdigital` host behind a Cloudflare tunnel. `npm run build` writes
+`dist/` with a `?v=<version>-<sha>` query on every local module, stylesheet,
+worker, and font so the edge cannot pair a new document with stale code.
+Releases are atomic: `site-deploy` rsyncs `dist/` into
+`/srv/www/deadpixel.deadplug.digital/releases/<UTC>` and flips the `current`
+symlink. `site-rollback` reverses it; the last five releases are kept.
 
 Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`: verification, the
 Windows installer, the GitHub release, and the site deploy on the repo's
@@ -51,4 +53,9 @@ self-hosted `deadpixel` runner. Pull requests and `master` run CI only.
 
 `.dpx` files are ZIP archives containing `doc.json`, PNG raster layers, and—when used—PNG Signal Rack masks. Format version 2 remains backward-compatible with version 1 projects produced by DEADPIXEL v1.0–v1.5. Unknown future format versions, malformed metadata, oversized canvases, and excessive layer counts are rejected before document construction.
 
-All editing and recovery data stays on the local machine. DEADPIXEL has no account system, uploads, or telemetry.
+## Privacy
+
+All editing and recovery data stays on the local machine. DEADPIXEL has no
+account system, uploads, or first-party telemetry. The hosted site may use
+Cloudflare's cookieless edge analytics for page views; project contents are
+never sent anywhere.

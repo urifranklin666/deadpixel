@@ -1,12 +1,14 @@
 {
   "name": "deadpixel-workspace",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "version": "node tools/version.mjs",
     "version:check": "node tools/version.mjs --check",
-    "serve": "python3 -m http.server 4173 --directory site --bind 127.0.0.1",
+    "serve": "node tools/serve.mjs",
+    "serve:dist": "SITE_DIR=dist node tools/serve.mjs",
+    "build": "node tools/version.mjs && node tools/build.mjs",
     "test": "node --test tests/*.test.js",
     "test:e2e": "playwright test",
     "bench": "node benchmarks/processing.bench.js && node benchmarks/browser.bench.js",

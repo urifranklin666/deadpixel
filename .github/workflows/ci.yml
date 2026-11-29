@@ -69,3 +69,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node benchmarks/processing.bench.js
+
+  build:
+    name: deploy build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run build
+      - name: assert cache-busted asset URLs
+        run: |
+          grep -q '?v=' dist/index.html
+          grep -q '?v=' dist/js/main.js
+          grep -q '?v=' dist/sw.js

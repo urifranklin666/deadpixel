@@ -2,7 +2,11 @@ import { test, expect } from 'playwright/test';
 
 test.beforeEach(async ({ page }) => {
   page._pageErrors = [];
+  page._cspErrors = [];
   page.on('pageerror', (err) => { page._pageErrors.push(String(err)); });
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && /content security policy/i.test(msg.text())) page._cspErrors.push(msg.text());
+  });
   await page.addInitScript(() => sessionStorage.setItem('dp_booted', '1'));
   await page.goto('/');
   await expect(page.locator('#app')).toBeVisible();
@@ -10,6 +14,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.afterEach(async ({ page }) => {
+  expect(page._cspErrors).toEqual([]);
   expect(page._pageErrors).toEqual([]);
 });
 
@@ -1151,4 +1156,32 @@ test('an adjustment sees changes to the layers below it inside a group', async (
   expect(result.after).not.toEqual(result.before);
   expect(result.merged).toBe('raster');
   expect(result.baked).toEqual(result.after);
+});
+
+test('the shell reports its real version and exposes the command deck', async ({ page }) => {
+  const release = await page.evaluate(() => fetch('version.json').then((response) => response.json()));
+  const stamp = await page.evaluate(() => document.querySelector('[data-dp-version]')?.textContent);
+  expect(stamp).toBe('v' + release.version);
+  await expect(page.locator('#palette-open')).toBeVisible();
+});
+
+test('the command deck filters directives, executes one, and remembers it', async ({ page }) => {
+  await page.evaluate(() => window.deadpixel.newDoc(64, 64, { name: 'DECK', bg: 'transparent' }));
+  const before = await page.evaluate(() => window.deadpixel.doc.flatLayers.length);
+
+  await page.keyboard.press('Control+k');
+  await expect(page.locator('#palette')).toBeVisible();
+  await page.locator('#palette-input').fill('new layer');
+  await expect(page.locator('.palette-item').first()).toContainText('New Layer');
+  await page.keyboard.press('Enter');
+
+  await expect(page.locator('#palette')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.deadpixel.doc.flatLayers.length)).toBe(before + 1);
+  await expect.poll(() => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('deadpixel.paletteRecent') || '[]')[0])).toBe('layer.new');
+
+  await page.locator('#palette-open').click();
+  await expect(page.locator('#palette')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#palette')).toBeHidden();
 });
