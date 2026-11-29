@@ -868,3 +868,14 @@ body.share-error #share-title { color: var(--accent); }
   #share-panel { border-left: 0; border-top: 1px solid var(--line); }
   #share-stage { min-height: 50vh; padding: 16px; }
 }
+
+.share-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 0; border-bottom: 1px solid var(--line-dim);
+}
+.share-row:last-of-type { border-bottom: 0; }
+.share-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.share-info b { font-size: 12px; color: var(--osd-white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-info small { font: 10px/1.4 var(--mono); color: var(--ink-dim); }
+.share-actions { display: flex; gap: 6px; flex: none; }
+.share-actions .btn { padding: 5px 10px; }

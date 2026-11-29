@@ -76,3 +76,43 @@ export function shareIdFromPath(path = location.pathname) {
   const match = String(path).match(/\/s\/([A-Za-z0-9_-]{16,64})\/?$/);
   return match ? match[1] : null;
 }
+
+/* Local ledger of shares created on this browser. The delete token is stored
+   here so the operator can revoke a link without an account. */
+const LEDGER = 'deadpixel.shares';
+
+export function listShares() {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const stored = JSON.parse(localStorage.getItem(LEDGER) || '[]');
+    return Array.isArray(stored) ? stored.filter((entry) => entry && typeof entry.id === 'string') : [];
+  } catch { return []; }
+}
+
+export function rememberShare(record) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const next = [record, ...listShares().filter((entry) => entry.id !== record.id)].slice(0, 50);
+    localStorage.setItem(LEDGER, JSON.stringify(next));
+  } catch { /* private mode or quota */ }
+}
+
+export function forgetShare(id) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(LEDGER, JSON.stringify(listShares().filter((entry) => entry.id !== id)));
+  } catch { /* ignore */ }
+}
+
+export async function revokeShare(id, deleteToken) {
+  const response = await fetch('/v1/share/' + id, {
+    method: 'DELETE',
+    headers: { 'X-Delete-Token': deleteToken },
+  });
+  if (!response.ok && response.status !== 404) {
+    let detail = '';
+    try { detail = (await response.json()).error || ''; } catch (_) { /* no body */ }
+    throw new Error(detail || 'REVOKE REJECTED (' + response.status + ')');
+  }
+  forgetShare(id);
+}

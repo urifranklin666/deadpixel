@@ -36,7 +36,7 @@ const CSP = [
   "style-src 'self'",
   "img-src 'self' blob: data:",
   "font-src 'self'",
-  "connect-src 'self' https://deadplug.digital https://cloudflareinsights.com",
+  "connect-src 'self' https://deadplug.digital https://deadpixel.deadplug.digital https://cloudflareinsights.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "media-src 'self' blob:",
