@@ -15,12 +15,37 @@ Run verification from the repository root:
 
 ```sh
 npm install
-npm test
-npm run test:e2e
+npm run verify      # version truth + unit + browser suites
 npm run bench
 ```
 
 Build the Windows installer from `desktop/` with `npm run dist`.
+
+## Versioning
+
+`package.json` is the only version you edit. After a version bump or a
+`CHANGELOG.md` edit, regenerate the derived surfaces:
+
+```sh
+npm run version         # site/js/version.js, site/version.json, SW cache, lockfiles
+npm run version:check   # CI gate: fails when anything drifted
+```
+
+The deploy job restamps build metadata (`BUILD_ID`, `SW_CACHE`) on the server,
+so the cache name always matches the commit that is actually live.
+
+## Deployment
+
+Production is `https://deadpixel.deadplug.digital`, served by nginx on the
+`deadplugdigital` host behind a Cloudflare tunnel. Releases are atomic:
+`site-deploy` rsyncs `site/` into `/srv/www/deadpixel.deadplug.digital/releases/<UTC>`
+and flips the `current` symlink. `site-rollback` reverses it; the last five
+releases are kept.
+
+Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`: verification, the
+Windows installer, the GitHub release, and the site deploy on the repo's
+self-hosted `deadpixel` runner. Pull requests and `master` run CI only.
+
 
 ## Project format
 

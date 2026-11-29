@@ -5,8 +5,13 @@ import { TOOLS, toolById, transformTool } from './tools.js';
 import * as UI from './ui.js';
 import { openDpx, loadImageFile, docFromImage, autosave, loadAutosaves, clearAutosave, deleteAutosave, docFromFiles, setAutosaveReporter, rememberRecentProject, listRecentProjects, fileFromRecentProject, updateRecentProject, forgetRecentProject } from './io.js';
 import { processSignalStack, processSignalStackAsync } from './filters.js';
+import { APP_VERSION } from './version.js';
 
 const $ = (s) => document.querySelector(s);
+
+/* Stamp the build everywhere the shell shows it, before the boot lines fade. */
+window.DEADPIXEL_VERSION = APP_VERSION;
+for (const node of document.querySelectorAll('[data-dp-version]')) node.textContent = 'v' + APP_VERSION;
 
 class App {
   constructor() {
@@ -947,9 +952,44 @@ async function boot() {
 
   // PWA install prompt capture + service worker
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); app.installPrompt = e; });
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
+
+  const offerUpdate = (registration) => {
+    if (!registration?.waiting) return;
+    if (!window.__dpBooted) { app._pendingUpdate = registration; return; }
+    if (app._updateOffered) return;
+    app._updateOffered = true;
+    UI.dialog('NEW TRANSMISSION READY', (body) => {
+      body.appendChild(el2('div', 'dlg-note',
+        'A newer build is already cached on this machine. Reload to cross over. ' +
+        'Your document stays put — autosave keeps the current frame.'));
+    }, [
+      { label: 'Later', value: () => false },
+      {
+        label: 'Reload', primary: true, value: () => {
+          registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
+          setTimeout(() => location.reload(), 150);
+          return true;
+        },
+      },
+    ]);
+  };
+
+  const registerServiceWorker = async () => {
+    if (!('serviceWorker' in navigator)) return;
+    if (!(location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) return;
+    try {
+      const registration = await navigator.serviceWorker.register('sw.js');
+      if (registration.waiting) offerUpdate(registration);
+      registration.addEventListener('updatefound', () => {
+        const worker = registration.installing;
+        if (!worker) return;
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) offerUpdate(registration);
+        });
+      });
+    } catch (_) { /* first run offline: the editor still works without a cache */ }
+  };
+  registerServiceWorker();
 
   await app.loadFontList();
 
@@ -1002,9 +1042,11 @@ async function boot() {
   // boot splash
   const bootEl = $('#boot');
   const showApp = () => {
+    window.__dpBooted = true;
     bootEl.classList.add('off');
     $('#app').hidden = false;
     app.resizeView();
+    if (app._pendingUpdate) offerUpdate(app._pendingUpdate);
   };
   const skipBoot = sessionStorage.getItem('dp_booted');
   if (skipBoot) showApp();

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.1.0
+
+### Added
+
+- Single-source version and build metadata: `package.json` now drives the About box, boot line, update endpoint, service-worker cache name, `.dpx` diagnostics, and Windows installer link through the generated `site/js/version.js` and `site/version.json`.
+- `npm run version:check` fails the build when any generated version surface has drifted.
+
+### Changed
+
+- The CH.404 network bar is now served from the DEADPIXEL origin instead of `deadplug.digital`, so it loads inside the desktop shell and survives offline startup.
+- The service worker updates in the background and offers an explicit reload instead of mixing assets across releases.
+
 ## 2.0.0
 
 ### Added

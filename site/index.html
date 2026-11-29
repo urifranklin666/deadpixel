@@ -11,15 +11,15 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="fonts/pack/fonts.css">
 <link rel="stylesheet" href="css/ui.css?v=2.0.1">
-<link rel="stylesheet" href="https://deadplug.digital/signal/v1/signal.css?v=1.0.0">
-<script src="https://deadplug.digital/signal/v1/signal.js?v=1.0.0" data-sg-channel="deadpixel" data-sg-collapsed="true" defer></script>
+<link rel="stylesheet" href="vendor/signal/signal.css">
+<script src="vendor/signal/signal.js" data-sg-channel="deadpixel" data-sg-collapsed="true" defer></script>
 </head>
 <body>
 
 <!-- boot splash -->
 <div id="boot" aria-hidden="true">
   <div id="boot-osd">
-    <div class="boot-line" data-t="0">DEADPIXEL v1.8 — LOCAL-FIRST IMAGE EDITOR</div>
+    <div class="boot-line" data-t="0">DEADPIXEL <span data-dp-version>v—</span> — LOCAL-FIRST IMAGE EDITOR</div>
     <div class="boot-line" data-t="260">LAYER TREE / GROUPS .............. OK</div>
     <div class="boot-line" data-t="480">LAYER MASKS / CLIPPING MASKS ..... OK</div>
     <div class="boot-line" data-t="640">COMPOSITOR / BLEND MODES ......... OK</div>
@@ -99,6 +99,7 @@
 <!-- modal dialogs mount here -->
 <div id="dialogs"></div>
 
+<script src="js/boot-guard.js"></script>
 <script src="js/vendor/fflate.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
