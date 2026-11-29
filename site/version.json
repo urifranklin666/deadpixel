@@ -1,15 +1,12 @@
 {
-  "version": "2.2.0",
-  "build": "2ad7143",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.2.0",
+  "version": "2.3.0",
+  "build": "37db525",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.3.0",
   "notes": [
-    "Command deck (Ctrl+K or the ⌘K button in the menu bar): searchable access to every menu command, filter, adjustment, and tool, with arrow-key selection, Enter to execute, Esc to abort, and a recent-directives list.",
-    "Diagnostics now export the capped local crash log written by the boot guard.",
-    "The hosted app sends a strict Content-Security-Policy from nginx and the Electron shell: no inline script, no eval, workers and blobs limited to the app origin.",
-    "A cache-busted deploy tree (dist/) stamps every local module, stylesheet, worker, and font with the release id, so an edge cache can no longer mix a new document with stale code.",
-    "The shortcuts dialog now matches the 2.0 bindings (Q is Quick Mask, P is Pen, J heals, O cycles Dodge/Burn/Sponge).",
-    "Cloudflare served js/main.js from the previous release after a deploy because unhashed assets had no Cache-Control; the shared nginx cache map now defaults to no-cache and the deploy build versions every asset URL.",
-    "The version stamp and About box no longer disagree after a deploy.",
-    "Primary dialog buttons hover in signal red instead of leftover Photoshop blue."
+    "EXPORT SELECTION (PNG): crops the flattened document to the active selection instead of exporting the whole canvas.",
+    "EXPORT LAYERS AS ZIP: every visible raster/text layer becomes an individual PNG inside one archive, with masks applied. Blend modes, opacity, clipping, and document effects are called out in the dialog because they need Flatten/Export PNG to bake.",
+    "Copy Merged (Ctrl+Shift+C): puts the composited frame on the clipboard as PNG.",
+    "Electron 45.5 and electron-builder 26.18 (Chromium 156) for the Windows shell; Playwright 1.65 for the browser suite.",
+    "GitHub Actions moved to checkout/setup-node 7, upload-artifact 7, and download-artifact 8."
   ]
 }

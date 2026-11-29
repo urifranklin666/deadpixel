@@ -4,7 +4,7 @@ import { BLEND_MODES, Selection, hexToRgb, rgbToHex, hsvToRgb, rgbToHsv, clamp, 
 import { TOOLS, toolById, iconSvg } from './tools.js';
 import { BRUSH_PRESETS, renderTip, STAMPS, renderStamp } from './brushes.js';
 import { FILTERS, filterById, defaultParams, applyFilterToLayer, applyFilterToLayerAsync, processFilterPixelsAsync, BUILTIN_ACTIONS, seeded, processingStats } from './filters.js';
-import { saveProjectFile, openDpx, exportDoc, downloadBlob, loadImageFile, docFromImage } from './io.js';
+import { saveProjectFile, openDpx, exportDoc, exportLayersZip, copyMergedToClipboard, downloadBlob, loadImageFile, docFromImage } from './io.js';
 import { APP_VERSION, BUILD_ID, INSTALLER_URL, RELEASE_URL, UPDATE_ENDPOINT } from './version.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -331,11 +331,11 @@ async function adjustmentLayerDialog(app, layer) {
 }
 
 /* ---- export ---- */
-async function exportDialog(app, format) {
+async function exportDialog(app, format, rect = null) {
   const D = app.doc;
-  const res = await dialog('EXPORT ' + format.toUpperCase(), (body) => {
+  const res = await dialog('EXPORT ' + format.toUpperCase() + (rect ? ' SELECTION' : ''), (body) => {
     const name = el('input'); name.type = 'text';
-    name.value = D.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'deadpixel';
+    name.value = (D.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'deadpixel') + (rect ? '-selection' : '');
     body.appendChild(row('Filename', name));
     let q = null;
     if (format !== 'png') {
@@ -347,17 +347,43 @@ async function exportDialog(app, format) {
       r.append(q, qv);
       body.appendChild(r);
     }
-    body.appendChild(el('div', 'dlg-note', `${D.width}×${D.height}px, flattened${format === 'jpeg' ? ' on white' : ''}`));
+    body.appendChild(el('div', 'dlg-note',
+      `${rect ? String(rect.w) + '×' + String(rect.h) + 'px selection from ' : ''}${D.width}×${D.height}px, flattened${format === 'jpeg' ? ' on white' : ''}`));
     return { name, q };
   }, [
     { label: 'Cancel' },
     { label: 'Export', primary: true, value: (c) => ({ name: c.name.value || 'deadpixel', q: c.q ? parseInt(c.q.value) / 100 : .92 }) },
   ]);
   if (res) {
-    const blob = await exportDoc(D, format, res.q);
+    const blob = await exportDoc(D, format, res.q, rect);
     const ext = format === 'jpeg' ? 'jpg' : format;
     downloadBlob(blob, res.name + '.' + ext);
     toast('EXPORTED ' + res.name + '.' + ext);
+  }
+}
+
+async function exportLayersDialog(app) {
+  const D = app.doc;
+  const leaves = D.flatLayers.filter(l => l.type !== 'group' && l.type !== 'adjust' && l.visible);
+  const res = await dialog('EXPORT LAYERS', (body) => {
+    const name = el('input'); name.type = 'text';
+    name.value = (D.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'deadpixel') + '-layers';
+    body.appendChild(row('Archive', name));
+    body.appendChild(el('div', 'dlg-note',
+      `${leaves.length} visible layer${leaves.length === 1 ? '' : 's'} as individual PNGs inside a zip.<br>` +
+      'Blend modes, opacity, clipping, and document effects are not baked — use Export PNG for the composited frame.'));
+    return { name };
+  }, [
+    { label: 'Cancel' },
+    { label: 'Export ZIP', primary: true, value: (c) => ({ name: c.name.value || 'deadpixel-layers' }) },
+  ]);
+  if (!res) return;
+  try {
+    const blob = await exportLayersZip(D);
+    downloadBlob(blob, res.name + '.zip');
+    toast('EXPORTED ' + leaves.length + ' LAYER' + (leaves.length === 1 ? '' : 'S'));
+  } catch (error) {
+    toast(error?.message || 'LAYER EXPORT FAILED', true);
   }
 }
 
@@ -384,6 +410,7 @@ function shortcutsDialog() {
     ['Ctrl+E', 'Merge down / merge group'], ['Ctrl+F', 'Repeat last filter'],
     ['Ctrl+G', 'Group layers'], ['Ctrl+Alt+G', 'Create / release clipping mask'],
     ['Ctrl+S', 'Save .dpx'], ['Ctrl+Shift+S', 'Save as'], ['Ctrl+O', 'Open'], ['Ctrl+Shift+E', 'Export PNG'],
+    ['Ctrl+Shift+C', 'Copy merged frame'],
     ['Ctrl+= / Ctrl+-', 'Zoom in / out'], ['Ctrl+0 / Ctrl+1', 'Fit / 100%'],
     ['Del', 'Clear selection'], ['Ctrl+V', 'Paste image'],
   ];
@@ -511,12 +538,26 @@ export function buildCommands(app) {
     'file.export.png': { label: 'Export PNG…', key: 'Ctrl+Shift+E', run: needDoc(() => exportDialog(app, 'png')) },
     'file.export.jpeg': { label: 'Export JPEG…', key: null, run: needDoc(() => exportDialog(app, 'jpeg')) },
     'file.export.webp': { label: 'Export WebP…', key: null, run: needDoc(() => exportDialog(app, 'webp')) },
+    'file.export.selpng': { label: 'Export Selection (PNG)…', key: null, run: needDoc(() => {
+      const b = D().selection?.bounds;
+      if (!b) { app.toast('NOTHING SELECTED', true); return; }
+      exportDialog(app, 'png', b);
+    })},
+    'file.export.layers': { label: 'Export Layers as ZIP…', key: null, run: needDoc(() => exportLayersDialog(app)) },
     'file.windows': { label: 'Get Windows App…', key: null, run: () => windowsDialog(app) },
 
     'edit.undo': { label: 'Undo', key: 'Ctrl+Z', run: needDoc(() => { D().history.undo(); app.requestRender(); }) },
     'edit.redo': { label: 'Redo', key: 'Ctrl+Shift+Z', run: needDoc(() => { D().history.redo(); app.requestRender(); }) },
     'edit.fill': { label: 'Fill With Foreground', key: null, run: needDoc(() => app.fillActive()) },
     'edit.clear': { label: 'Clear', key: 'Delete', run: needDoc(() => app.clearActive()) },
+    'edit.copymerged': { label: 'Copy Merged', key: 'Ctrl+Shift+C', run: needDoc(async () => {
+      try {
+        await copyMergedToClipboard(D());
+        toast('MERGED FRAME ON THE CLIPBOARD');
+      } catch (error) {
+        toast(error?.message || 'COPY FAILED', true);
+      }
+    })},
     'edit.transform': { label: 'Free Transform', key: 'Ctrl+T', run: needDoc(() => app.enterTransform()) },
 
     'image.size': { label: 'Image Size…', key: null, run: needDoc(() => imageSizeDialog(app)) },
@@ -635,8 +676,8 @@ export function buildCommands(app) {
 }
 
 const MENU_LAYOUT = [
-  ['FILE', ['file.new', 'file.open', 'file.place', null, 'file.save', 'file.saveas', null, 'file.export.png', 'file.export.jpeg', 'file.export.webp', null, 'file.windows']],
-  ['EDIT', ['edit.undo', 'edit.redo', null, 'edit.fill', 'edit.clear', null, 'edit.transform']],
+  ['FILE', ['file.new', 'file.open', 'file.place', null, 'file.save', 'file.saveas', null, 'file.export.png', 'file.export.jpeg', 'file.export.webp', null, 'file.export.selpng', 'file.export.layers', null, 'file.windows']],
+  ['EDIT', ['edit.undo', 'edit.redo', null, 'edit.fill', 'edit.clear', 'edit.copymerged', null, 'edit.transform']],
   ['IMAGE', ['image.size', 'image.canvas', 'image.cropsel', null,
     { sub: 'ADJUSTMENTS', items: () => FILTERS.filter(f => f.group === 'adjust').map(f => 'fx.' + f.id) },
     null, 'image.rot90', 'image.rot270', 'image.rot180', 'image.fliph', 'image.flipv']],

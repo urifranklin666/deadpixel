@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect } from 'playwright/test';
 
 test.beforeEach(async ({ page }) => {
@@ -1184,4 +1185,37 @@ test('the command deck filters directives, executes one, and remembers it', asyn
   await expect(page.locator('#palette')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#palette')).toBeHidden();
+});
+
+test('layer export zips visible leaves and selection export crops to bounds', async ({ page }) => {
+  await page.evaluate(() => {
+    const app = window.deadpixel;
+    app.newDoc(40, 30, { name: 'BATCH', bg: '#050505' });
+    app.doc.addLayer();
+    app.doc.activeLayer.name = 'INK';
+  });
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.evaluate(() => window.deadpixel.cmd['file.export.layers'].run());
+  await page.getByRole('button', { name: 'Export ZIP' }).click();
+  const zip = await downloadPromise;
+  expect(zip.suggestedFilename()).toMatch(/\.zip$/);
+  const zipBytes = readFileSync(await zip.path());
+  expect(zipBytes.subarray(0, 4).toString('binary')).toBe('PK\x03\x04');
+  expect(zipBytes.length).toBeGreaterThan(100);
+
+  await page.evaluate(async () => {
+    const { Selection } = await import('/js/engine.js');
+    const doc = window.deadpixel.doc;
+    doc.selection = Selection.fromRect(doc.width, doc.height, 5, 5, 10, 7);
+  });
+  const pngPromise = page.waitForEvent('download');
+  await page.evaluate(() => window.deadpixel.cmd['file.export.selpng'].run());
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const png = await pngPromise;
+  expect(png.suggestedFilename()).toContain('-selection.png');
+  const pngBytes = readFileSync(await png.path());
+  expect(pngBytes.subarray(1, 4).toString('ascii')).toBe('PNG');
+  expect(pngBytes.readUInt32BE(16)).toBe(10);
+  expect(pngBytes.readUInt32BE(20)).toBe(7);
 });
