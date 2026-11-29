@@ -12,7 +12,8 @@
     "test": "node --test tests/*.test.js",
     "test:e2e": "playwright test",
     "bench": "node benchmarks/processing.bench.js && node benchmarks/browser.bench.js",
-    "verify": "npm run version:check && npm test && npm run test:e2e"
+    "verify": "npm run version:check && npm test && npm run test:e2e",
+    "bench:ci": "node benchmarks/assert.mjs"
   },
   "devDependencies": {
     "playwright": "^1.65.1"
