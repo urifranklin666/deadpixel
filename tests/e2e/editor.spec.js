@@ -1412,3 +1412,12 @@ test('signal presets are first-class commands and undo cleanly', async ({ page }
   await page.evaluate(() => window.deadpixel.cmd['edit.undo'].run());
   await expect.poll(() => page.evaluate(() => window.deadpixel.doc.effects.length)).toBe(0);
 });
+
+test('the command deck marks document-only commands before a document exists', async ({ page }) => {
+  await page.keyboard.press('Control+k');
+  await page.locator('#palette-input').fill('export');
+  await expect(page.locator('.palette-item.off').first()).toContainText('NEEDS DOCUMENT');
+  await page.locator('#palette-input').fill('shortcuts');
+  await expect(page.locator('.palette-item.off')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+});

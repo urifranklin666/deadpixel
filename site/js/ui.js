@@ -1048,6 +1048,8 @@ export function buildPalette(app) {
     return out;
   };
 
+  const needsDocument = (id) => /^(?:file\.(?:save|saveas|share|export\.)|edit\.|image\.|layer\.|select\.|filter\.|fx\.|adj\.|preset\.)/.test(id);
+
   const all = catalog();
   let items = [];
   let selected = 0;
@@ -1099,13 +1101,15 @@ export function buildPalette(app) {
       return;
     }
     items.forEach((item, index) => {
-      const row = el('button', 'palette-item');
+      const locked = !app.doc && needsDocument(item.id);
+      const row = el('button', 'palette-item' + (locked ? ' off' : ''));
       row.type = 'button';
       row.setAttribute('role', 'option');
       row.setAttribute('aria-selected', String(index === selected));
+      row.setAttribute('aria-disabled', String(locked));
       row.append(
         el('span', 'p-label', item.label),
-        el('span', 'p-group', item.group),
+        el('span', 'p-group', locked ? 'NEEDS DOCUMENT' : item.group),
         el('span', 'p-key', item.key),
       );
       row.addEventListener('pointerenter', () => { selected = index; paint(); });
@@ -1132,6 +1136,11 @@ export function buildPalette(app) {
 
   const execute = (item) => {
     if (!item) return;
+    if (!app.doc && needsDocument(item.id)) {
+      close();
+      toast('OPEN A DOCUMENT FIRST', true);
+      return;
+    }
     remember(item.id);
     close();
     setTimeout(() => {
