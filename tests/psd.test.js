@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePsd, isPsd } from '../site/js/psd.js';
+import { parsePsd, isPsd, encodePsd } from '../site/js/psd.js';
 import { makeRawPsd, makeRlePsd } from './fixtures/psd.mjs';
 
 const rgba = () => ({
@@ -68,4 +68,18 @@ test('unsupported or malformed PSD files fail loudly', () => {
   assert.throws(() => parsePsd(makeRawPsd({ ...base, depth: 32 })), /8- and 16-bit/);
   const truncated = makeRawPsd(base).subarray(0, 40);
   assert.throws(() => parsePsd(truncated), /truncated|invalid/);
+});
+
+test('encoded PSD round-trips through the parser', () => {
+  const width = 3, height = 2;
+  const data = new Uint8ClampedArray([
+    255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 0,
+    10, 20, 30, 255, 40, 50, 60, 64, 70, 80, 90, 255,
+  ]);
+  const parsed = parsePsd(encodePsd({ width, height, data }));
+  assert.equal(parsed.width, width);
+  assert.equal(parsed.height, height);
+  assert.equal(parsed.depth, 8);
+  assert.equal(parsed.mode, 3);
+  assert.deepEqual([...parsed.data], [...data]);
 });

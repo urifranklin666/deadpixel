@@ -127,3 +127,36 @@ export function parsePsd(input) {
 
   return { width, height, channels: samples, depth, mode, data };
 }
+
+/* Write a flattened 8-bit RGBA PSD (version 1, raw image data).
+   Input data is RGBA in the same layout as ImageData. */
+export function encodePsd({ width, height, data }) {
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 ||
+      width > MAX_DIMENSION || height > MAX_DIMENSION || width * height > MAX_PIXELS) {
+    fail('invalid or oversized Photoshop dimensions');
+  }
+  if (!data || data.length !== width * height * 4) fail('RGBA data does not match the canvas');
+  const headerSize = 26;
+  const sections = 12;
+  const compression = 2;
+  const planeSize = width * height;
+  const out = new Uint8Array(headerSize + sections + compression + planeSize * 4);
+  out.set([0x38, 0x42, 0x50, 0x53], 0);
+  const view = new DataView(out.buffer);
+  view.setUint16(4, 1);            // version
+  view.setUint16(12, 4);           // channels
+  view.setUint32(14, height);
+  view.setUint32(18, width);
+  view.setUint16(22, 8);           // depth
+  view.setUint16(24, 3);           // RGB
+  let offset = headerSize + sections;
+  view.setUint16(offset, 0);       // raw compression
+  offset += compression;
+  for (let channel = 0; channel < 4; channel++) {
+    for (let pixel = 0; pixel < planeSize; pixel++) {
+      out[offset + pixel] = data[pixel * 4 + channel];
+    }
+    offset += planeSize;
+  }
+  return out;
+}

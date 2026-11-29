@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.8.0
+
+### Added
+
+- PSD export: a flattened 8-bit RGBA Photoshop file (version 1, raw image data), including the cropped region when exporting a selection. `FILE ▸ Export PSD…`.
+- `encodePsd` in `site/js/psd.js`; the unit suite round-trips encoded pixels through the reader.
+
+### Changed
+
+- The export dialog omits the quality slider for PSD and states that it writes a flattened composite rather than a layer tree.
+
 ## 2.7.0
 
 ### Added

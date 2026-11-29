@@ -1,12 +1,10 @@
 {
-  "version": "2.7.0",
-  "build": "6e93daf",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.7.0",
+  "version": "2.8.0",
+  "build": "d5c398f",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.8.0",
   "notes": [
-    "Flattened PSD import: 8- and 16-bit RGB or grayscale Photoshop files, raw or PackBits RLE, opened as a document or placed as a layer. PSB, CMYK, indexed, Lab, and ZIP-compressed image data are rejected with explicit messages.",
-    "site/js/psd.js reads the header, skips color/resources/layer sections, decodes channel planes, and composites RGBA without external dependencies.",
-    "Unit fixtures cover raw, RLE, grayscale, 16-bit, and malformed files; e2e opens a 2×2 PSD and checks the first pixel.",
-    "File pickers, drag-and-drop, and the launch bay accept .psd; the parser is part of the service-worker shell.",
-    "The import path explains that PSD opens as a flattened composite, not a layer tree."
+    "PSD export: a flattened 8-bit RGBA Photoshop file (version 1, raw image data), including the cropped region when exporting a selection. FILE ▸ Export PSD….",
+    "encodePsd in site/js/psd.js; the unit suite round-trips encoded pixels through the reader.",
+    "The export dialog omits the quality slider for PSD and states that it writes a flattened composite rather than a layer tree."
   ]
 }
