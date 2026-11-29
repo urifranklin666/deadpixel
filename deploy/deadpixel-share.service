@@ -1,0 +1,31 @@
+[Unit]
+Description=DEADPIXEL encrypted share service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=deadpixel-share
+Group=deadpixel-share
+WorkingDirectory=/opt/deadpixel-share
+ExecStart=/usr/bin/node /opt/deadpixel-share/server.mjs
+Environment=PORT=8792
+Environment=HOST=127.0.0.1
+Environment=SHARE_DIR=/srv/deadpixel-shares
+Environment=MAX_BYTES=67108864
+Environment=MAX_TOTAL_BYTES=21474836480
+Environment=ALLOWED_ORIGIN=https://deadpixel.deadplug.digital
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/srv/deadpixel-shares
+
+[Install]
+WantedBy=multi-user.target

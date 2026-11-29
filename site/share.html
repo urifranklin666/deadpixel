@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0a0a0a">
+<title>DEADPIXEL // SHARED TRANSMISSION</title>
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/ui.css?v=2.4.0">
+</head>
+<body class="share-page">
+<main id="share-root">
+  <header id="share-head">
+    <a class="share-brand" href="/">DEAD<em>PIXEL</em></a>
+    <span class="share-kicker">CH.404 // SHARED TRANSMISSION</span>
+  </header>
+  <section id="share-stage" aria-live="polite">
+    <canvas id="share-view"></canvas>
+  </section>
+  <aside id="share-panel">
+    <h1 id="share-title">READING…</h1>
+    <p id="share-meta"></p>
+    <div id="share-actions">
+      <button id="share-download" class="btn primary" type="button" hidden>DOWNLOAD .DPX</button>
+      <a class="btn" href="/">OPEN DEADPIXEL</a>
+    </div>
+    <p class="share-note">The key lives in the URL fragment and never reaches the server. Lose the link and the transmission is gone.</p>
+  </aside>
+</main>
+<script src="js/vendor/fflate.js"></script>
+<script type="module" src="js/share-view.js"></script>
+</body>
+</html>

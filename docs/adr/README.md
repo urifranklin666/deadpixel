@@ -4,7 +4,7 @@
 |---|---|---|
 | [0001](0001-single-version-source.md) | accepted | `package.json` is the only version source; generated surfaces are checked |
 | [0002](0002-cache-busted-deploys-and-csp.md) | accepted | release-versioned asset URLs, `no-cache` for unhashed files, strict CSP |
-| [0003](0003-local-first-encrypted-shares.md) | proposed | share links store AES-GCM ciphertext; key stays in the URL fragment |
+| [0003](0003-local-first-encrypted-shares.md) | accepted | share links store AES-GCM ciphertext; key stays in the URL fragment |
 | [0004](0004-manifest-registries.md) | proposed | filters/tools/exporters/commands become manifests behind a plugin API |
 | [0005](0005-gpu-compositor.md) | proposed | WebGL2 compositor with dirty tiles, Canvas2D fallback |
 

@@ -20,6 +20,10 @@ network bar.
 | `site/js/pixelops.js` | ~220 | pure selection math (feather, exact grow/contract) |
 | `site/js/*-worker.js` | small | processing, zip, PNG encode workers |
 
+| `site/js/share.js` | ~90 | AES-GCM share payloads, upload, link parsing |
+| `site/js/share-view.js` | ~110 | read-only viewer: fetch, decrypt, render, download |
+| `server/share/app.mjs` | ~300 | ciphertext store: TTL, quota, rate limit, delete tokens |
+
 `engine.js` owns state. `compositor.js` owns pixels. `ui.js` and `main.js` own
 the shell. Nothing else should reach into another module's canvases.
 
@@ -70,6 +74,18 @@ features are used. New versions must add a migration, not a branch in
 
 Jobs carry an id; responses are matched against the active generation so stale
 results never paint.
+
+## Share links
+
+`FILE ▸ Share Link…` serializes the document, encrypts it in the browser with
+AES-GCM, and `POST`s the ciphertext to `/v1/share`. The response is an opaque id
+and expiry; the link is `/s/<id>#<key>`. The fragment key is never sent.
+
+`/s/<id>` is served by the static viewer (`share.html`), which fetches
+`/v1/share/<id>`, decrypts, calls `openDpx`, and paints the flattened frame. The
+`.dpx` download is offered for local editing. The server (`server/share/`)
+stores only ciphertext, a hash, an expiry, and a hashed delete token; it sweeps
+expired blobs every ten minutes and rate-limits uploads by client IP.
 
 ## Delivery
 

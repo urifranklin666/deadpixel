@@ -94,3 +94,8 @@ jobs:
         run: node tools/build.mjs
       - name: atomic release + symlink flip
         run: site-deploy "${{ vars.DEADPIXEL_DOMAIN || 'deadpixel.deadplug.digital' }}" "$GITHUB_WORKSPACE/dist"
+      - name: sync encrypted share service
+        run: |
+          rsync -a --delete --chown=deadpixel-deploy:deadpixel-share --chmod=D750,F640 \
+            --exclude README.md server/share/ /opt/deadpixel-share/
+          sudo -n systemctl restart deadpixel-share

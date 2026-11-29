@@ -60,6 +60,8 @@ const server = createServer(async (request, response) => {
     const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
     let pathname = decodeURIComponent(url.pathname);
     if (pathname.endsWith('/')) pathname += 'index.html';
+    /* Mirror the nginx share route: /s/<id> serves the viewer shell. */
+    if (/^\/s\/[A-Za-z0-9_-]{16,64}\/?$/.test(pathname)) pathname = '/share.html';
     const file = resolve(site, '.' + pathname);
     if (file !== site && !file.startsWith(site + sep)) {
       response.writeHead(403, HEADERS).end('forbidden');

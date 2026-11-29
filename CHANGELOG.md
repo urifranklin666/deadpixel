@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.4.0
+
+### Added
+
+- Share links: FILE ▸ Share Link… encrypts the project in the browser with AES-GCM and uploads only ciphertext. The result is a read-only transmission at `/s/<id>#<key>` with a 24-hour, 7-day, or 30-day expiry, a 64 MB cap, and no account.
+- Shared-transmission viewer: decrypts in the browser, renders the flattened frame, shows dimensions and expiry, and downloads the `.dpx` for local editing.
+- `server/share/`: a dependency-free Node service with TTL sweeps, per-IP rate limiting, a total-storage quota, opaque ids, hashed delete tokens, and no listing.
+- Unit coverage for the crypto round trip, wrong-key rejection, size cap, expiry, CORS, health, and delete flow; e2e coverage for the encrypted upload and the viewer.
+
+### Changed
+
+- The About box and README now say plainly that nothing leaves the machine unless you create an encrypted share link.
+- Release deploys sync and restart the share service next to the static site.
+
+### Security
+
+- The server stores ciphertext, a SHA-256, an expiry, and a hashed delete token. The fragment key never reaches the server.
+- Share pages are `noindex`, same-origin, and covered by the strict CSP.
+
 ## 2.3.0
 
 ### Added
