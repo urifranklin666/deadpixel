@@ -5,7 +5,7 @@
 
 import { Doc, Layer, TextLayer, GroupLayer, AdjustLayer, makeCanvas } from './engine.js';
 import { flattenLayers, MAX_TREE_DEPTH } from './layer-tree.js';
-import { parsePsd } from './psd.js';
+import { parsePsd, encodePsd } from './psd.js';
 
 const FORMAT_VERSION = 4;
 const MAX_DIMENSION = 32768;
@@ -426,6 +426,22 @@ export async function openDpx(arrayBuffer) {
 
 /* ---- export ---- */
 export function exportDoc(doc, format = 'png', quality = .92, rect = null) {
+  if (format === 'psd') {
+    const full = doc.flattenedCanvas(null);
+    let canvas = full;
+    if (rect) {
+      const x = Math.max(0, Math.min(doc.width - 1, Math.round(rect.x)));
+      const y = Math.max(0, Math.min(doc.height - 1, Math.round(rect.y)));
+      const w = Math.max(1, Math.min(doc.width - x, Math.round(rect.w)));
+      const h = Math.max(1, Math.min(doc.height - y, Math.round(rect.h)));
+      canvas = makeCanvas(w, h);
+      canvas.getContext('2d').drawImage(full, x, y, w, h, 0, 0, w, h);
+    }
+    const data = canvas.getContext('2d', { willReadFrequently: true })
+      .getImageData(0, 0, canvas.width, canvas.height).data;
+    const bytes = encodePsd({ width: canvas.width, height: canvas.height, data });
+    return Promise.resolve(new Blob([bytes], { type: 'image/vnd.adobe.photoshop' }));
+  }
   const mime = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' }[format];
   const bg = format === 'jpeg' ? '#ffffff' : null;
   const full = doc.flattenedCanvas(bg);

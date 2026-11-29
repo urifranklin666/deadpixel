@@ -339,7 +339,7 @@ async function exportDialog(app, format, rect = null) {
     name.value = (D.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'deadpixel') + (rect ? '-selection' : '');
     body.appendChild(row('Filename', name));
     let q = null;
-    if (format !== 'png') {
+    if (format === 'jpeg' || format === 'webp') {
       q = el('input'); q.type = 'range'; q.min = 10; q.max = 100; q.value = 92; q.className = 'grow';
       const qv = el('span', 'opt-val', '92');
       q.addEventListener('input', () => qv.textContent = q.value);
@@ -349,7 +349,7 @@ async function exportDialog(app, format, rect = null) {
       body.appendChild(r);
     }
     body.appendChild(el('div', 'dlg-note',
-      `${rect ? String(rect.w) + '×' + String(rect.h) + 'px selection from ' : ''}${D.width}×${D.height}px, flattened${format === 'jpeg' ? ' on white' : ''}`));
+      `${rect ? String(rect.w) + '×' + String(rect.h) + 'px selection from ' : ''}${D.width}×${D.height}px, ${format === 'psd' ? 'flattened 8-bit RGBA composite' : 'flattened' + (format === 'jpeg' ? ' on white' : '')}`));
     return { name, q };
   }, [
     { label: 'Cancel' },
@@ -727,6 +727,7 @@ export function buildCommands(app) {
     'file.export.png': { label: 'Export PNG…', key: 'Ctrl+Shift+E', run: needDoc(() => exportDialog(app, 'png')) },
     'file.export.jpeg': { label: 'Export JPEG…', key: null, run: needDoc(() => exportDialog(app, 'jpeg')) },
     'file.export.webp': { label: 'Export WebP…', key: null, run: needDoc(() => exportDialog(app, 'webp')) },
+    'file.export.psd': { label: 'Export PSD…', key: null, run: needDoc(() => exportDialog(app, 'psd')) },
     'file.export.selpng': { label: 'Export Selection (PNG)…', key: null, run: needDoc(() => {
       const b = D().selection?.bounds;
       if (!b) { app.toast('NOTHING SELECTED', true); return; }
@@ -865,7 +866,7 @@ export function buildCommands(app) {
 }
 
 const MENU_LAYOUT = [
-  ['FILE', ['file.new', 'file.templates', 'file.open', 'file.place', null, 'file.save', 'file.saveas', 'file.share', 'file.shares', null, 'file.export.png', 'file.export.jpeg', 'file.export.webp', null, 'file.export.selpng', 'file.export.layers', null, 'file.windows']],
+  ['FILE', ['file.new', 'file.templates', 'file.open', 'file.place', null, 'file.save', 'file.saveas', 'file.share', 'file.shares', null, 'file.export.png', 'file.export.jpeg', 'file.export.webp', 'file.export.psd', null, 'file.export.selpng', 'file.export.layers', null, 'file.windows']],
   ['EDIT', ['edit.undo', 'edit.redo', null, 'edit.fill', 'edit.clear', 'edit.copymerged', null, 'edit.transform']],
   ['IMAGE', ['image.size', 'image.canvas', 'image.cropsel', null,
     { sub: 'ADJUSTMENTS', items: () => FILTERS.filter(f => f.group === 'adjust').map(f => 'fx.' + f.id) },

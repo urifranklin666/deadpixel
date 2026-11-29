@@ -1346,3 +1346,23 @@ test('a flattened PSD opens with its pixels and dimensions intact', async ({ pag
     [...window.deadpixel.doc.activeLayer.ctx.getImageData(0, 0, 1, 1).data]);
   expect(pixel).toEqual([255, 0, 0, 255]);
 });
+
+test('PSD export writes a valid 8BPS composite', async ({ page }) => {
+  await page.evaluate(() => {
+    const app = window.deadpixel;
+    app.newDoc(3, 2, { name: 'PSD OUT', bg: '#050505' });
+    const layer = app.doc.activeLayer;
+    layer.ctx.fillStyle = '#ff2233';
+    layer.ctx.fillRect(0, 0, 3, 1);
+    app.doc.changed();
+  });
+  const downloadPromise = page.waitForEvent('download');
+  await page.evaluate(() => window.deadpixel.cmd['file.export.psd'].run());
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.psd$/);
+  const bytes = readFileSync(await download.path());
+  expect(bytes.subarray(0, 4).toString('ascii')).toBe('8BPS');
+  expect(bytes.readUInt32BE(14)).toBe(2);
+  expect(bytes.readUInt32BE(18)).toBe(3);
+});
