@@ -1,10 +1,11 @@
 {
-  "version": "2.9.0",
-  "build": "53b2b82",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.9.0",
+  "version": "2.10.0",
+  "build": "4db8ae8",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.10.0",
   "notes": [
-    "The shared-transmission viewer's OPEN DEADPIXEL action now hands the decrypted project straight to the editor, clears the ?share= query and key fragment from the address bar, and prompts for a local save. Recipients can remix without downloading first.",
-    "The share viewer's editor link is built from the current share id and key instead of pointing at the bare app.",
-    "CI now enforces benchmark budgets through npm run bench:ci; the bench job installs Chromium and fails on an order-of-magnitude regression."
+    "Export scale: the export dialog offers 1×, 2×, and 4× for PNG, JPEG, WebP, and PSD, including selection crops. 2×/4× resample with high-quality smoothing and the dialog reports the output size.",
+    "site/robots.txt disallows /s/ and /v1/ so shared transmissions and the API are not crawled.",
+    "PSD export uses the same crop/scale pipeline as the raster formats.",
+    "The share service unit has a five-minute health timer that alerts Discord once on a transition, and the release deploy already restarts the unit."
   ]
 }

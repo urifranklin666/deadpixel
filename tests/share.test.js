@@ -122,3 +122,43 @@ test('share service enforces the size cap, expiry, CORS, and health', async () =
     await share.close();
   }
 });
+
+test('rate limit and total storage quota are enforced', async () => {
+  const limited = await boot({ rateLimitPerHour: 2 });
+  try {
+    for (let index = 0; index < 2; index++) {
+      const response = await fetch(limited.base + '/v1/share', {
+        method: 'POST',
+        headers: { 'content-type': 'application/octet-stream' },
+        body: Buffer.alloc(8, index),
+      });
+      assert.equal(response.status, 201);
+    }
+    const blocked = await fetch(limited.base + '/v1/share', {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: Buffer.alloc(8, 9),
+    });
+    assert.equal(blocked.status, 429);
+  } finally {
+    await limited.close();
+  }
+
+  const full = await boot({ maxTotalBytes: 20 });
+  try {
+    const first = await fetch(full.base + '/v1/share', {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: Buffer.alloc(12, 1),
+    });
+    assert.equal(first.status, 201);
+    const overflow = await fetch(full.base + '/v1/share', {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: Buffer.alloc(12, 2),
+    });
+    assert.equal(overflow.status, 507);
+  } finally {
+    await full.close();
+  }
+});
