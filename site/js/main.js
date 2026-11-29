@@ -996,6 +996,7 @@ async function boot() {
   UI.buildMenus(app);
   UI.buildToolbar(app);
   UI.buildPanels(app);
+  UI.buildPalette(app);
   UI.bindLaunchBay(app);
   app.pendingRecipe = UI.recipeFromHash();
   if (app.pendingRecipe) app.toast('SHARED RECIPE ARMED · OPEN AN IMAGE OR SAMPLE');

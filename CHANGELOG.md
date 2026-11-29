@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.2.0
+
+### Added
+
+- Command deck (Ctrl+K or the ⌘K button in the menu bar): searchable access to every menu command, filter, adjustment, and tool, with arrow-key selection, Enter to execute, Esc to abort, and a recent-directives list.
+- Diagnostics now export the capped local crash log written by the boot guard.
+
+### Changed
+
+- The hosted app sends a strict Content-Security-Policy from nginx and the Electron shell: no inline script, no eval, workers and blobs limited to the app origin.
+- A cache-busted deploy tree (`dist/`) stamps every local module, stylesheet, worker, and font with the release id, so an edge cache can no longer mix a new document with stale code.
+- The shortcuts dialog now matches the 2.0 bindings (Q is Quick Mask, P is Pen, J heals, O cycles Dodge/Burn/Sponge).
+
+### Fixed
+
+- Cloudflare served `js/main.js` from the previous release after a deploy because unhashed assets had no `Cache-Control`; the shared nginx cache map now defaults to `no-cache` and the deploy build versions every asset URL.
+- The version stamp and About box no longer disagree after a deploy.
+- Primary dialog buttons hover in signal red instead of leftover Photoshop blue.
+
 ## 2.1.0
 
 ### Added

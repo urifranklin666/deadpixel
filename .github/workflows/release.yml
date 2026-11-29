@@ -32,6 +32,7 @@ jobs:
           PKG="$(node -p "require('./package.json').version")"
           test "$TAG" = "$PKG" || { echo "tag $TAG != package $PKG"; exit 1; }
       - run: node tools/version.mjs --check
+      - run: npm run build
       - run: npm ci
       - run: npm test
       - run: npx playwright install --with-deps chromium
@@ -89,5 +90,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: stamp build metadata
         run: node tools/version.mjs
+      - name: build cache-busted deploy tree
+        run: node tools/build.mjs
       - name: atomic release + symlink flip
-        run: site-deploy "${{ vars.DEADPIXEL_DOMAIN || 'deadpixel.deadplug.digital' }}" "$GITHUB_WORKSPACE/site"
+        run: site-deploy "${{ vars.DEADPIXEL_DOMAIN || 'deadpixel.deadplug.digital' }}" "$GITHUB_WORKSPACE/dist"

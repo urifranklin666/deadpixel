@@ -28,7 +28,20 @@ function serve() {
         if (err) { res.writeHead(404); res.end('not found'); return; }
         res.writeHead(200, {
           'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
-          'Content-Security-Policy': "default-src 'self'; img-src 'self' blob: data:; font-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self' https://deadplug.digital https://deadpixel.deadplug.digital",
+          'Content-Security-Policy': [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self'",
+        "img-src 'self' blob: data:",
+        "font-src 'self'",
+        "connect-src 'self' https://deadplug.digital https://deadpixel.deadplug.digital",
+        "worker-src 'self' blob:",
+        "manifest-src 'self'",
+        "media-src 'self' blob:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+      ].join('; '),
           'X-Content-Type-Options': 'nosniff',
         });
         res.end(data);

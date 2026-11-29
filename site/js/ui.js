@@ -373,16 +373,17 @@ function aboutDialog() {
 }
 function shortcutsDialog() {
   const rows = [
-    ['V', 'Move'], ['M', 'Marquee'], ['L', 'Lasso'], ['W', 'Magic wand'], ['Q', 'Select by color'], ['C', 'Crop'],
+    ['Ctrl+K', 'Command deck — tools, filters, every command'],
+    ['V', 'Move'], ['M', 'Marquee'], ['L', 'Lasso'], ['W', 'Magic wand'], ['Q', 'Quick mask'], ['C', 'Crop'],
     ['I', 'Eyedropper'], ['B', 'Brush'], ['N', 'Pencil'], ['E', 'Eraser'], ['S', 'Clone stamp'],
-    ['U', 'Smudge'], ['G', 'Fill / Gradient'], ['P', 'Shape'], ['K', 'Stamp'], ['T', 'Text'],
-    ['H', 'Hand'], ['Z', 'Zoom'], ['X', 'Swap colors / mask fg'], ['[ ]', 'Brush size'],
+    ['U', 'Smudge'], ['J', 'Healing brush'], ['O', 'Dodge / Burn / Sponge'], ['G', 'Fill / Gradient'], ['K', 'Stamp'], ['T', 'Text'],
+    ['P', 'Pen'], ['H', 'Hand'], ['Z', 'Zoom'], ['X', 'Swap colors / mask fg'], ['[ ]', 'Brush size'],
     ['Space+drag', 'Pan'], ['Ctrl+Z / Ctrl+Shift+Z', 'Undo / Redo'],
     ['Ctrl+T', 'Free transform'], ['Ctrl+A / Ctrl+D', 'Select all / Deselect'],
     ['Ctrl+Shift+I', 'Invert selection'], ['Ctrl+J', 'Duplicate layer'],
     ['Ctrl+E', 'Merge down / merge group'], ['Ctrl+F', 'Repeat last filter'],
     ['Ctrl+G', 'Group layers'], ['Ctrl+Alt+G', 'Create / release clipping mask'],
-    ['Ctrl+S', 'Save .dpx'], ['Ctrl+O', 'Open'], ['Ctrl+Shift+E', 'Export PNG'],
+    ['Ctrl+S', 'Save .dpx'], ['Ctrl+Shift+S', 'Save as'], ['Ctrl+O', 'Open'], ['Ctrl+Shift+E', 'Export PNG'],
     ['Ctrl+= / Ctrl+-', 'Zoom in / out'], ['Ctrl+0 / Ctrl+1', 'Fit / 100%'],
     ['Del', 'Clear selection'], ['Ctrl+V', 'Paste image'],
   ];
@@ -609,6 +610,7 @@ export function buildCommands(app) {
     }},
 
     'help.shortcuts': { label: 'Keyboard Shortcuts', key: null, run: () => shortcutsDialog() },
+    'help.commands': { label: 'Command Deck…', key: null, run: () => app.openPalette?.() },
     'help.diagnostics': { label: 'Export Diagnostics…', key: null, run: () => exportDiagnostics(app) },
     'help.report': { label: 'Report Issue… ↗', key: null, run: () => reportIssue(app) },
     'help.projectsettings': { label: 'Local Project Settings…', key: null, run: () => projectSettingsDialog() },
@@ -646,7 +648,7 @@ const MENU_LAYOUT = [
   ['SELECT', ['select.all', 'select.none', 'select.invert', null, 'select.feather', 'select.expand', 'select.contract', null, 'select.quickmask', 'select.bycolor']],
   ['FILTER', ['filter.repeat', null, { sub: 'ALL FILTERS', items: () => FILTERS.filter(f => f.group === 'filter').map(f => 'fx.' + f.id) }]],
   ['VIEW', ['view.zoomin', 'view.zoomout', 'view.fit', 'view.hundred', null, 'view.fullscreen']],
-  ['HELP', ['help.shortcuts', 'help.projectsettings', 'help.updates', 'help.diagnostics', 'help.report', null, 'help.about', 'file.windows', 'help.home']],
+  ['HELP', ['help.commands', 'help.shortcuts', 'help.projectsettings', 'help.updates', 'help.diagnostics', 'help.report', null, 'help.about', 'file.windows', 'help.home']],
 ];
 
 export function buildMenus(app) {
@@ -718,6 +720,172 @@ export function buildToolbar(app) {
   fgbg.addEventListener('click', () => app.swapColors());
   bar.appendChild(fgbg);
   app._fgSw = fg; app._bgSw = bg;
+}
+
+/* ============================ command deck ============================ */
+export function buildPalette(app) {
+  const root = $('#palette');
+  if (!root) return;
+  const input = $('#palette-input');
+  const list = $('#palette-list');
+  const openBtn = $('#palette-open');
+
+  const readRecents = () => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('deadpixel.paletteRecent') || '[]');
+      return Array.isArray(stored) ? stored : [];
+    } catch { return []; }
+  };
+  const remember = (id) => {
+    try {
+      const next = [id, ...readRecents().filter((entry) => entry !== id)].slice(0, 8);
+      localStorage.setItem('deadpixel.paletteRecent', JSON.stringify(next));
+    } catch { /* private mode */ }
+  };
+
+  const catalog = () => {
+    const out = [];
+    for (const [id, command] of Object.entries(app.cmd)) {
+      out.push({
+        id,
+        label: command.label.replace(/…$/, ''),
+        group: id.split('.')[0].toUpperCase(),
+        key: command.key || '',
+        run: command.run,
+      });
+    }
+    for (const tool of TOOLS) {
+      out.push({
+        id: 'tool.' + tool.id,
+        label: tool.name,
+        group: 'TOOL',
+        key: tool.key ? tool.key.toUpperCase() : '',
+        run: () => app.setTool(tool.id),
+      });
+    }
+    return out;
+  };
+
+  const all = catalog();
+  let items = [];
+  let selected = 0;
+  let rows = [];
+
+  const score = (text, query) => {
+    const hay = text.toLowerCase();
+    const q = query.toLowerCase();
+    if (!q) return 1;
+    if (hay === q) return 120;
+    if (hay.startsWith(q)) return 100;
+    if (hay.split(/[^a-z0-9]+/).some((word) => word.startsWith(q))) return 78;
+    const at = hay.indexOf(q);
+    if (at >= 0) return 55 - Math.min(30, at);
+    let cursor = 0;
+    for (const ch of hay) if (ch === q[cursor]) cursor++;
+    return cursor === q.length ? 12 : 0;
+  };
+
+  const rank = (query) => {
+    const recents = readRecents();
+    return all
+      .map((item) => {
+        const base = Math.max(score(item.label, query), score(item.group + ' ' + item.label, query) - 4);
+        const boost = recents.includes(item.id) ? (query ? 8 : 45) : 0;
+        return { item, score: base + boost };
+      })
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score || a.item.label.localeCompare(b.item.label))
+      .slice(0, 40)
+      .map((entry) => entry.item);
+  };
+
+  const paint = () => {
+    rows.forEach((row, index) => {
+      const on = index === selected;
+      row.classList.toggle('on', on);
+      row.setAttribute('aria-selected', String(on));
+    });
+    rows[selected]?.scrollIntoView({ block: 'nearest' });
+  };
+
+  const render = () => {
+    list.textContent = '';
+    rows = [];
+    if (!items.length) {
+      list.appendChild(el('div', 'palette-empty',
+        'NO DIRECTIVE MATCHES. TRY "EXPORT", "BLUR", OR "LAYER MASK".'));
+      return;
+    }
+    items.forEach((item, index) => {
+      const row = el('button', 'palette-item');
+      row.type = 'button';
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-selected', String(index === selected));
+      row.append(
+        el('span', 'p-label', item.label),
+        el('span', 'p-group', item.group),
+        el('span', 'p-key', item.key),
+      );
+      row.addEventListener('pointerenter', () => { selected = index; paint(); });
+      row.addEventListener('click', () => execute(item));
+      list.appendChild(row);
+      rows.push(row);
+    });
+    paint();
+  };
+
+  const refresh = () => {
+    items = rank(input.value.trim());
+    selected = 0;
+    render();
+  };
+
+  const close = () => { root.hidden = true; input.value = ''; };
+  const open = () => {
+    root.hidden = false;
+    input.value = '';
+    refresh();
+    requestAnimationFrame(() => input.focus());
+  };
+
+  const execute = (item) => {
+    if (!item) return;
+    remember(item.id);
+    close();
+    setTimeout(() => {
+      try { item.run(); } catch (error) { console.error(error); toast('DIRECTIVE FAILED — SEE CONSOLE', true); }
+    }, 0);
+  };
+
+  app.openPalette = open;
+  app.closePalette = close;
+
+  input.addEventListener('input', refresh);
+  root.querySelector('[data-palette-close]')?.addEventListener('click', close);
+  openBtn?.addEventListener('click', () => (root.hidden ? open() : close()));
+
+  document.addEventListener('keydown', (event) => {
+    const key = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && key === 'k') {
+      if (root.hidden && document.querySelector('#dialogs .dlg-scrim')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      root.hidden ? open() : close();
+      return;
+    }
+    if (root.hidden) return;
+    if (event.key === 'Escape') {
+      event.preventDefault(); event.stopPropagation(); close();
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault(); event.stopPropagation();
+      if (rows.length) { selected = (selected + 1) % rows.length; paint(); }
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault(); event.stopPropagation();
+      if (rows.length) { selected = (selected - 1 + rows.length) % rows.length; paint(); }
+    } else if (event.key === 'Enter') {
+      event.preventDefault(); event.stopPropagation(); execute(items[selected]);
+    }
+  }, true);
 }
 
 export function bindLaunchBay(app) {
