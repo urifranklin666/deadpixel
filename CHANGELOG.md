@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.16.0
+
+### Changed
+
+- Filters, tools, and actions now register through validated manifests (`site/js/registry.js`). Duplicate or malformed manifests fail at module load instead of shadowing a feature.
+- Commands are registered per app with metadata; `requiresDoc` is part of the command manifest, so the command deck no longer guesses from id prefixes.
+- `registry.js` joins the service-worker shell.
+
+### Internal
+
+- Unit coverage for duplicate ids, null-prototype command maps, and the built-in filter/tool/action inventories.
+
 ## 2.15.0
 
 ### Changed
