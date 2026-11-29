@@ -161,7 +161,7 @@ export function createShareServer({
 
   async function create(request, response, headers) {
     if (!allowRate(clientIp(request))) {
-      sendJson(response, 429, { error: 'rate limit reached — try again later' }, headers);
+      sendJson(response, 429, { error: 'rate limit reached — try again later' }, { ...headers, 'Retry-After': '3600' });
       return;
     }
     const type = String(request.headers['content-type'] || '').split(';')[0].trim();

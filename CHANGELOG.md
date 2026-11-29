@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.14.1
+
+### Changed
+
+- The share API sends `Retry-After: 3600` on a rate-limit response, and the unit test asserts it.
+- `package.json` declares Node >= 22 and `.nvmrc` pins 22 for local and CI work.
+
+### Docs
+
+- ADRs 0006 (share cache isolation) and 0007 (flattened PSD first) record the last two irreversible decisions.
+
 ## 2.14.0
 
 ### Added
