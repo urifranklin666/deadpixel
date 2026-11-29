@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { makeRawPsd } from '../fixtures/psd.mjs';
 import { test, expect } from 'playwright/test';
 
 test.beforeEach(async ({ page }) => {
@@ -1320,4 +1321,28 @@ test('the template archive opens a starter without leaving the editor', async ({
   await expect(page.locator('#doc-title')).toContainText('MIDNIGHT BROADCAST');
   await expect.poll(() => page.evaluate(() => window.deadpixel.doc.width)).toBe(1280);
   await expect.poll(() => page.evaluate(() => window.deadpixel.doc.height)).toBe(800);
+});
+
+test('a flattened PSD opens with its pixels and dimensions intact', async ({ page }) => {
+  const psd = makeRawPsd({
+    width: 2,
+    height: 2,
+    channels: 4,
+    planes: [
+      Uint8Array.of(255, 0, 0, 10),
+      Uint8Array.of(0, 255, 0, 20),
+      Uint8Array.of(0, 0, 255, 30),
+      Uint8Array.of(255, 128, 0, 255),
+    ],
+  });
+  await page.evaluate(async (bytes) => {
+    const file = new File([new Uint8Array(bytes)], 'fixture.psd', { type: 'image/vnd.adobe.photoshop' });
+    window.deadpixel.openFile(file, false);
+  }, [...psd]);
+
+  await expect.poll(() => page.evaluate(() => window.deadpixel.doc?.name)).toBe('FIXTURE');
+  await expect.poll(() => page.evaluate(() => window.deadpixel.doc?.width)).toBe(2);
+  const pixel = await page.evaluate(() =>
+    [...window.deadpixel.doc.activeLayer.ctx.getImageData(0, 0, 1, 1).data]);
+  expect(pixel).toEqual([255, 0, 0, 255]);
 });

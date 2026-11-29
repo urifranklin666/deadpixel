@@ -5,6 +5,7 @@
 
 import { Doc, Layer, TextLayer, GroupLayer, AdjustLayer, makeCanvas } from './engine.js';
 import { flattenLayers, MAX_TREE_DEPTH } from './layer-tree.js';
+import { parsePsd } from './psd.js';
 
 const FORMAT_VERSION = 4;
 const MAX_DIMENSION = 32768;
@@ -501,6 +502,18 @@ export function docFromImage(img, name) {
   const doc = new Doc(img.naturalWidth, img.naturalHeight, { name: name || 'IMPORTED', bg: 'transparent' });
   doc.layers[0].ctx.drawImage(img, 0, 0);
   doc.layers[0].name = 'Image';
+  doc.dirty = false;
+  return doc;
+}
+
+export function docFromPsd(buffer, name = 'IMPORTED') {
+  const parsed = parsePsd(buffer);
+  const doc = new Doc(parsed.width, parsed.height, { name, bg: 'transparent' });
+  const layer = doc.layers[0];
+  const image = layer.ctx.createImageData(parsed.width, parsed.height);
+  image.data.set(parsed.data);
+  layer.ctx.putImageData(image, 0, 0);
+  layer.name = 'PSD COMPOSITE';
   doc.dirty = false;
   return doc;
 }

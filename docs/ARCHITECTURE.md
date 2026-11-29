@@ -18,6 +18,7 @@ network bar.
 | `site/js/ui.js` | ~2k | menus, command registry, panels, dialogs, command deck |
 | `site/js/main.js` | ~1.1k | app state, viewport, input, boot, autosave timer, service worker |
 | `site/js/pixelops.js` | ~220 | pure selection math (feather, exact grow/contract) |
+| `site/js/psd.js` | ~150 | flattened PSD reader: RGB/grayscale, 8/16-bit, raw/RLE |
 | `site/js/*-worker.js` | small | processing, zip, PNG encode workers |
 
 | `site/js/share.js` | ~90 | AES-GCM share payloads, upload, link parsing |
