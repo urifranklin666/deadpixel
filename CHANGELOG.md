@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.12.0
+
+### Fixed
+
+- The service worker no longer stores `/v1/` responses or `/s/` documents, so a revoked share cannot be replayed from Cache Storage and the viewer never serves a stale shell.
+- Share fetches carry a per-request nonce and `cache: no-store`, so an edge cache cannot resurrect expired or deleted ciphertext.
+- GitHub Pages is retired: the legacy `gh-pages` branch and Pages site are gone, and `master` now requires the CI checks with squash-only merges.
+
 ## 2.11.0
 
 ### Added

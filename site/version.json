@@ -1,12 +1,10 @@
 {
-  "version": "2.11.0",
-  "build": "a11d789",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.11.0",
+  "version": "2.12.0",
+  "build": "1009f1d",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.12.0",
   "notes": [
-    "Open Graph and Twitter card metadata with a generated 1200×630 transmission card (site/icons/og.png), so share links and search results stop looking like a blank tab.",
-    "?template=<id> deep links open a starter from the archive and clear the query, enabling remix links without an account.",
-    "tools/make-og.mjs regenerates the social card from the brand font and palette.",
-    "File-open failures now surface the parser message (for example the exact PSD limitation) instead of a generic toast.",
-    "README carries an editor screenshot."
+    "The service worker no longer stores /v1/ responses or /s/ documents, so a revoked share cannot be replayed from Cache Storage and the viewer never serves a stale shell.",
+    "Share fetches carry a per-request nonce and cache: no-store, so an edge cache cannot resurrect expired or deleted ciphertext.",
+    "GitHub Pages is retired: the legacy gh-pages branch and Pages site are gone, and master now requires the CI checks with squash-only merges."
   ]
 }

@@ -1289,7 +1289,7 @@ test('the shared-transmission viewer decrypts and renders a read-only copy', asy
     const registrations = await navigator.serviceWorker.getRegistrations();
     await Promise.all(registrations.map((registration) => registration.unregister()));
   });
-  await page.route('**/v1/share/' + id, (route) => route.fulfill({
+  await page.route('**/v1/share/' + id + '*', (route) => route.fulfill({
     status: 200,
     headers: {
       'content-type': 'application/octet-stream',
