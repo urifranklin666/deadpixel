@@ -19,7 +19,10 @@ network bar.
 | `site/js/main.js` | ~1.1k | app state, viewport, input, boot, autosave timer, service worker |
 | `site/js/pixelops.js` | ~220 | pure selection math (feather, exact grow/contract) |
 | `site/js/psd.js` | ~200 | flattened PSD reader/writer: RGB/grayscale, 8/16-bit in, 8-bit RGBA out |
+| `site/js/tiff.js` | ~420 | TIFF reader/writer: endian, strips, LZW/DEFLATE/PackBits, RGB/gray/palette, alpha |
+| `site/js/pdf.js` | ~80 | one-page PDF writer with a DCTDecode image XObject |
 | `site/js/*-worker.js` | small | processing, zip, PNG encode workers |
+| `site/js/worker-rpc.js` | ~260 | typed worker requests, progress, cancellation, main-thread fallback |
 
 | `site/js/share.js` | ~90 | AES-GCM share payloads, upload, link parsing |
 | `site/js/share-view.js` | ~110 | read-only viewer: fetch, decrypt, render, download |
@@ -73,8 +76,10 @@ normalized first. Older writers still emit v2 when no tree features are used.
 | `io-worker.js` | ZIP compression via vendored fflate |
 | `encode-worker.js` | OffscreenCanvas PNG encode |
 
-Jobs carry an id; responses are matched against the active generation so stale
-results never paint.
+Jobs use `worker-rpc.js`: `{ rpc: 1, id, type, kind, payload }` envelopes,
+progress messages, cooperative cancellation, and a main-thread fallback when
+the worker cannot start. Responses are matched against the active generation so
+stale results never paint.
 
 ## Share links
 
@@ -130,5 +135,4 @@ guessing from its id. Export commands and the export dialog read
 `exporterRegistry`; the file picker accept list reads `importerRegistry`.
 
 Built-ins still live in `filters.js`, `tools.js`, and `ui.js`. Splitting those
-files, adding exporter/importer manifests, and exposing a sandboxed plugin API
-remain #25 and #29.
+files remains #25; exposing a sandboxed plugin API remains #29.

@@ -244,11 +244,52 @@ export class History extends EventTarget {
     this.cap = cap;
     this.maxBytes = maxBytes;
     this.bytes = 0;
+    this._transaction = null;
   }
   push(label, undo, redo, options = {}) {
-    const removedRedo = this.entries.splice(this.index + 1);
-    for (const entry of removedRedo) this.bytes -= entry.bytes || 0;
     const entry = { label, undo, redo, bytes: Math.max(0, options.bytes || 0) };
+    if (this._transaction) {
+      this._transaction.push(entry);
+      return;
+    }
+    this._commit(entry);
+  }
+  /* Group every push made inside `fn` into one undo step. Nested transactions
+     join the outer group. A throw rolls the group back and leaves no entry. */
+  transaction(label, fn) {
+    if (this._transaction) return fn();
+    this._transaction = [];
+    let result;
+    try {
+      result = fn();
+    } catch (error) {
+      const collected = this._transaction;
+      this._transaction = null;
+      for (let i = collected.length - 1; i >= 0; i--) {
+        try { collected[i].undo(); } catch (_) { /* keep the original failure */ }
+      }
+      throw error;
+    }
+    const collected = this._transaction;
+    this._transaction = null;
+    if (!collected.length) return result;
+    if (collected.length === 1) {
+      if (label) collected[0].label = label;
+      this._commit(collected[0]);
+      return result;
+    }
+    const bytes = collected.reduce((sum, entry) => sum + (entry.bytes || 0), 0);
+    this._commit({
+      label: label || collected.at(-1).label,
+      undo: () => { for (let i = collected.length - 1; i >= 0; i--) collected[i].undo(); },
+      redo: () => { for (const entry of collected) entry.redo(); },
+      bytes,
+    });
+    return result;
+  }
+  _commit(entry) {
+    const removedRedo = this.entries.splice(this.index + 1);
+    for (const removed of removedRedo) this.bytes -= removed.bytes || 0;
     this.entries.push(entry);
     this.bytes += entry.bytes;
     while (this.entries.length > 1 &&

@@ -6,7 +6,10 @@
 import { Doc, Layer, TextLayer, GroupLayer, AdjustLayer, makeCanvas } from './engine.js';
 import { flattenLayers, MAX_TREE_DEPTH } from './layer-tree.js';
 import { parsePsd, encodePsd } from './psd.js';
+import { parseTiff, encodeTiff } from './tiff.js';
+import { encodePdf } from './pdf.js';
 import { exporterRegistry, importerRegistry } from './formats.js';
+import { createWorkerRpc } from './worker-rpc.js';
 
 const FORMAT_VERSION = 4;
 const MAX_DIMENSION = 32768;
@@ -24,39 +27,29 @@ function canvasToPngBytes(canvas) {
   });
 }
 
-let encodeWorker = null;
-let encodeJobId = 0;
-const encodeJobs = new Map();
+let encodeRpc = null;
 
-function getEncodeWorker() {
-  if (encodeWorker || typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined') return encodeWorker;
-  try {
-    encodeWorker = new Worker(new URL('./encode-worker.js', import.meta.url));
-    encodeWorker.onmessage = ({ data }) => {
-      const job = encodeJobs.get(data.id);
-      if (!job) return;
-      encodeJobs.delete(data.id);
-      data.error ? job.fallback() : job.resolve(new Uint8Array(data.buffer));
-    };
-    encodeWorker.onerror = () => {
-      for (const job of encodeJobs.values()) job.fallback();
-      encodeJobs.clear();
-      encodeWorker?.terminate(); encodeWorker = null;
-    };
-  } catch (_) { encodeWorker = null; }
-  return encodeWorker;
+function getEncodeRpc() {
+  if (encodeRpc) return encodeRpc;
+  encodeRpc = createWorkerRpc({
+    name: 'encode',
+    url: new URL('./encode-worker.js', import.meta.url),
+    type: 'module',
+  });
+  return encodeRpc;
 }
 
 async function canvasToPngBytesAsync(canvas) {
-  const worker = getEncodeWorker();
-  if (!worker) return canvasToPngBytes(canvas);
+  if (typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined') return canvasToPngBytes(canvas);
   const bitmap = await createImageBitmap(canvas);
-  const id = ++encodeJobId;
-  return new Promise((resolve, reject) => {
-    const fallback = () => canvasToPngBytes(canvas).then(resolve, reject);
-    encodeJobs.set(id, { resolve, reject, fallback });
-    worker.postMessage({ id, bitmap }, [bitmap]);
+  const buffer = await getEncodeRpc().post('png', { bitmap }, {
+    transfer: [bitmap],
+    fallback: () => {
+      try { bitmap.close(); } catch (_) { /* already transferred */ }
+      return canvasToPngBytes(canvas).then(bytes => bytes.buffer);
+    },
   });
+  return new Uint8Array(buffer);
 }
 
 const autosaveLayerCache = new WeakMap();
@@ -256,42 +249,23 @@ async function serializeDocV2(doc, options = {}) {
   return files;
 }
 
-let zipWorker = null;
-let zipJobId = 0;
-const zipJobs = new Map();
+let zipRpc = null;
 
-function getZipWorker() {
-  if (zipWorker || typeof Worker === 'undefined') return zipWorker;
-  try {
-    zipWorker = new Worker(new URL('./io-worker.js', import.meta.url));
-    zipWorker.onmessage = ({ data }) => {
-      const job = zipJobs.get(data.id);
-      if (!job) return;
-      zipJobs.delete(data.id);
-      data.error ? job.reject(new Error(data.error)) : job.resolve(new Uint8Array(data.buffer));
-    };
-    zipWorker.onerror = (event) => {
-      for (const job of zipJobs.values()) {
-        try { job.resolve(fflate.zipSync(job.files, { level: 6 })); }
-        catch (error) { job.reject(error); }
-      }
-      zipJobs.clear();
-      zipWorker?.terminate();
-      zipWorker = null;
-    };
-  } catch (_) { zipWorker = null; }
-  return zipWorker;
+function getZipRpc() {
+  if (zipRpc) return zipRpc;
+  zipRpc = createWorkerRpc({
+    name: 'zip',
+    url: new URL('./io-worker.js', import.meta.url),
+    type: 'module',
+  });
+  return zipRpc;
 }
 
 export function zipFilesAsync(files) {
-  const worker = getZipWorker();
-  if (!worker) return Promise.resolve(fflate.zipSync(files, { level: 6 }));
-  const id = ++zipJobId;
-  return new Promise((resolve, reject) => {
-    zipJobs.set(id, { resolve, reject, files });
-    // Keep the originals available for an automatic main-thread fallback.
-    worker.postMessage({ id, files });
-  });
+  if (typeof Worker === 'undefined') return Promise.resolve(fflate.zipSync(files, { level: 6 }));
+  return getZipRpc().post('zip', { files }, {
+    fallback: () => fflate.zipSync(files, { level: 6 }).buffer,
+  }).then(buffer => new Uint8Array(buffer));
 }
 
 export async function saveDpx(doc) {
@@ -439,7 +413,7 @@ export async function openDpx(arrayBuffer) {
 /* ---- export ---- */
 export function exportDoc(doc, format = 'png', quality = .92, rect = null, scale = 1) {
   const factor = [1, 2, 4].includes(scale) ? scale : 1;
-  const bg = format === 'jpeg' ? '#ffffff' : null;
+  const bg = format === 'jpeg' || format === 'pdf' ? '#ffffff' : null;
   const full = doc.flattenedCanvas(bg);
   const x = rect ? Math.max(0, Math.min(doc.width - 1, Math.round(rect.x))) : 0;
   const y = rect ? Math.max(0, Math.min(doc.height - 1, Math.round(rect.y))) : 0;
@@ -457,6 +431,22 @@ export function exportDoc(doc, format = 'png', quality = .92, rect = null, scale
     const data = ctx.getImageData(0, 0, outW, outH).data;
     const bytes = encodePsd({ width: outW, height: outH, data });
     return Promise.resolve(new Blob([bytes], { type: 'image/vnd.adobe.photoshop' }));
+  }
+  if (format === 'tiff') {
+    const data = ctx.getImageData(0, 0, outW, outH).data;
+    const bytes = encodeTiff({ width: outW, height: outH, data });
+    return Promise.resolve(new Blob([bytes], { type: 'image/tiff' }));
+  }
+  if (format === 'pdf') {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(async (blob) => {
+        if (!blob) { reject(new Error('Could not encode PDF image')); return; }
+        try {
+          const jpeg = new Uint8Array(await blob.arrayBuffer());
+          resolve(new Blob([encodePdf({ width: outW, height: outH, jpeg, title: doc.name || 'DEADPIXEL' })], { type: 'application/pdf' }));
+        } catch (error) { reject(error); }
+      }, 'image/jpeg', quality);
+    });
   }
   const mime = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' }[format];
   return new Promise((resolve) => canvas.toBlob(resolve, mime, quality));
@@ -537,6 +527,18 @@ export function docFromPsd(buffer, name = 'IMPORTED') {
   image.data.set(parsed.data);
   layer.ctx.putImageData(image, 0, 0);
   layer.name = 'PSD COMPOSITE';
+  doc.dirty = false;
+  return doc;
+}
+
+export function docFromTiff(buffer, name = 'IMPORTED') {
+  const parsed = parseTiff(buffer);
+  const doc = new Doc(parsed.width, parsed.height, { name, bg: 'transparent' });
+  const layer = doc.layers[0];
+  const image = layer.ctx.createImageData(parsed.width, parsed.height);
+  image.data.set(parsed.data);
+  layer.ctx.putImageData(image, 0, 0);
+  layer.name = 'TIFF COMPOSITE';
   doc.dirty = false;
   return doc;
 }
@@ -727,12 +729,25 @@ exporterRegistry.register({
   note: 'flattened 8-bit RGBA composite',
   encode: (doc, { quality, rect, scale }) => exportDoc(doc, 'psd', quality, rect, scale),
 });
+exporterRegistry.register({
+  id: 'pdf', name: 'PDF', commandLabel: 'Export PDF',
+  extension: 'pdf', mime: 'application/pdf', quality: true, note: 'flattened on white · one page',
+  encode: (doc, { quality, rect, scale }) => exportDoc(doc, 'pdf', quality, rect, scale),
+});
+exporterRegistry.register({
+  id: 'tiff', name: 'TIFF', commandLabel: 'Export TIFF',
+  extension: 'tif', mime: 'image/tiff', quality: false, note: 'flattened 8-bit RGBA',
+  encode: (doc, { quality, rect, scale }) => exportDoc(doc, 'tiff', quality, rect, scale),
+});
 
 importerRegistry.register({
   id: 'dpx', label: 'DEADPIXEL project', extensions: ['.dpx'], accept: 'application/zip',
 });
 importerRegistry.register({
   id: 'psd', label: 'Photoshop', extensions: ['.psd'], accept: 'image/vnd.adobe.photoshop',
+});
+importerRegistry.register({
+  id: 'tiff', label: 'TIFF', extensions: ['.tif', '.tiff'], accept: 'image/tiff',
 });
 importerRegistry.register({
   id: 'png', label: 'PNG', extensions: ['.png'], accept: 'image/png',
@@ -742,6 +757,9 @@ importerRegistry.register({
 });
 importerRegistry.register({
   id: 'webp', label: 'WebP', extensions: ['.webp'], accept: 'image/webp',
+});
+importerRegistry.register({
+  id: 'avif', label: 'AVIF', extensions: ['.avif'], accept: 'image/avif',
 });
 importerRegistry.register({
   id: 'gif', label: 'GIF', extensions: ['.gif'], accept: 'image/gif',

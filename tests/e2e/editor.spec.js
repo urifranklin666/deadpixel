@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { makeRawPsd } from '../fixtures/psd.mjs';
+import { makeTiff } from '../fixtures/tiff.mjs';
+import { parseTiff } from '../../site/js/tiff.js';
 import { test, expect } from 'playwright/test';
 
 test.beforeEach(async ({ page }) => {
@@ -1323,6 +1325,52 @@ test('the shared-transmission viewer decrypts and renders a read-only copy', asy
   await expect(page.locator('#share-title')).toHaveText('KEY REJECTED');
 });
 
+test('a TIFF opens through the importer registry with its pixels intact', async ({ page }) => {
+  const tiff = makeTiff({
+    width: 2, height: 2, compression: 1,
+    planes: [
+      Uint8Array.of(255, 0, 0, 10),
+      Uint8Array.of(0, 255, 0, 20),
+      Uint8Array.of(0, 0, 255, 30),
+    ],
+  });
+  const base64 = Buffer.from(tiff).toString('base64');
+  const result = await page.evaluate(async (encoded) => {
+    const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+    const { importerFor } = await import('/js/formats.js');
+    const kind = importerFor('scan.tiff')?.id;
+    await window.deadpixel.openFile(new File([bytes], 'scan.tiff', { type: 'image/tiff' }), false);
+    const doc = window.deadpixel.doc;
+    doc.compose();
+    const pixel = (x, y) => Array.from(doc._compoCtx.getImageData(x, y, 1, 1).data);
+    return { kind, name: doc.name, size: [doc.width, doc.height], first: pixel(0, 0), last: pixel(1, 1) };
+  }, base64);
+  expect(result.kind).toBe('tiff');
+  expect(result.name).toBe('SCAN');
+  expect(result.size).toEqual([2, 2]);
+  expect(result.first).toEqual([255, 0, 0, 255]);
+  expect(result.last).toEqual([10, 20, 30, 255]);
+});
+
+test('a DEFLATE TIFF strip decodes in the browser runtime', async ({ page }) => {
+  const tiff = makeTiff({
+    width: 2, height: 1, compression: 8,
+    planes: [
+      Uint8Array.of(10, 20),
+      Uint8Array.of(30, 40),
+      Uint8Array.of(50, 60),
+    ],
+  });
+  const base64 = Buffer.from(tiff).toString('base64');
+  const pixels = await page.evaluate(async (encoded) => {
+    const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+    const { parseTiff } = await import('/js/tiff.js');
+    const parsed = parseTiff(bytes);
+    return [...parsed.data];
+  }, base64);
+  expect(pixels).toEqual([10, 30, 50, 255, 20, 40, 60, 255]);
+});
+
 test('the template archive opens a starter without leaving the editor', async ({ page }) => {
   await page.evaluate(() => window.deadpixel.cmd['file.templates'].run());
   await expect(page.locator('.template-card')).toHaveCount(6);
@@ -1375,6 +1423,45 @@ test('PSD export writes a valid 8BPS composite', async ({ page }) => {
   expect(bytes.subarray(0, 4).toString('ascii')).toBe('8BPS');
   expect(bytes.readUInt32BE(14)).toBe(2);
   expect(bytes.readUInt32BE(18)).toBe(3);
+});
+
+test('PDF export writes a one-page DCTDecode file', async ({ page }) => {
+  await page.evaluate(() => {
+    const app = window.deadpixel;
+    app.newDoc(20, 10, { name: 'PDF OUT', bg: '#050505' });
+    app.doc.activeLayer.ctx.fillStyle = '#ff2233';
+    app.doc.activeLayer.ctx.fillRect(0, 0, 10, 5);
+    app.doc.changed();
+  });
+  const downloadPromise = page.waitForEvent('download');
+  await page.evaluate(() => window.deadpixel.cmd['file.export.pdf'].run());
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/);
+  const bytes = readFileSync(await download.path());
+  const text = bytes.toString('latin1');
+  expect(text.startsWith('%PDF-1.4')).toBe(true);
+  expect(text).toContain('/MediaBox [0 0 20 10]');
+  expect(text).toContain('/Filter /DCTDecode');
+  expect(text.trimEnd().endsWith('%%EOF')).toBe(true);
+});
+
+test('TIFF export writes a flattened RGBA TIFF', async ({ page }) => {
+  await page.evaluate(() => {
+    const app = window.deadpixel;
+    app.newDoc(2, 2, { name: 'TIFF OUT', bg: '#050505' });
+    app.doc.activeLayer.ctx.fillStyle = '#ff2233';
+    app.doc.activeLayer.ctx.fillRect(0, 0, 2, 2);
+    app.doc.changed();
+  });
+  const downloadPromise = page.waitForEvent('download');
+  await page.evaluate(() => window.deadpixel.cmd['file.export.tiff'].run());
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.tif$/);
+  const parsed = parseTiff(readFileSync(await download.path()));
+  expect([parsed.width, parsed.height]).toEqual([2, 2]);
+  expect([...parsed.data.slice(0, 4)]).toEqual([255, 34, 51, 255]);
 });
 
 test('export scale doubles the flattened PNG', async ({ page }) => {
@@ -1434,4 +1521,76 @@ test('the deck disables undo until history exists', async ({ page }) => {
   await page.locator('#palette-input').fill('undo');
   await expect(page.locator('.palette-item').first()).not.toHaveClass(/off/);
   await page.keyboard.press('Escape');
+});
+
+test('the deck names the missing precondition for an unavailable directive', async ({ page }) => {
+  await page.evaluate(() => window.deadpixel.newDoc(64, 64, { name: 'ENABLE', bg: '#050505' }));
+  await page.keyboard.press('Control+k');
+  await page.locator('#palette-input').fill('feather');
+  await expect(page.locator('.palette-item.off').first()).toContainText('NEEDS A SELECTION');
+  await page.keyboard.press('Escape');
+
+  await page.evaluate(() => window.deadpixel.doc.selectAll());
+  await page.keyboard.press('Control+k');
+  await page.locator('#palette-input').fill('feather');
+  await expect(page.locator('.palette-item').first()).not.toHaveClass(/off/);
+  await page.keyboard.press('Escape');
+});
+
+test('the FILE menu builds its export entries from the exporter registry', async ({ page }) => {
+  const labels = await page.evaluate(() => Array.from(
+    document.querySelectorAll('.menu-item[data-command^="file.export."] .mi-label'),
+  ).map((node) => node.textContent));
+  expect(labels).toEqual(expect.arrayContaining([
+    'Export PNG…', 'Export JPEG…', 'Export WebP…', 'Export PSD…', 'Export PDF…', 'Export TIFF…',
+  ]));
+});
+
+test('menu entries mirror command availability and refresh after an edit', async ({ page }) => {
+  await page.evaluate(() => window.deadpixel.newDoc(64, 64, { name: 'MENU', bg: '#050505' }));
+  const state = () => page.evaluate(() => {
+    const item = document.querySelector('.menu-item[data-command="layer.maskapply"]');
+    return { disabled: item.classList.contains('disabled'), title: item.title };
+  });
+  expect(await state()).toEqual({ disabled: true, title: 'NO LAYER MASK' });
+  await page.evaluate(() => {
+    window.deadpixel.doc.addLayerMask(null, 'reveal-all');
+    window.deadpixel.refreshMenus();
+  });
+  expect(await state()).toEqual({ disabled: false, title: '' });
+});
+
+test('crop to selection is one undo step and restores the selection', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const app = window.deadpixel;
+    const { Doc, Selection } = await import('/js/engine.js');
+    app.attachDoc(new Doc(64, 64, { name: 'CROP', bg: '#050505' }));
+    const D = app.doc;
+    D.setSelection(Selection.fromRect(64, 64, 8, 8, 32, 24), 'seed');
+    const before = { size: [D.width, D.height], entries: D.history.entries.length };
+    app.cmd['image.cropsel'].run();
+    const after = {
+      size: [D.width, D.height],
+      entries: D.history.entries.length,
+      label: D.history.entries.at(-1).label,
+      selected: !!D.selection,
+    };
+    D.history.undo();
+    const undone = {
+      size: [D.width, D.height],
+      entries: D.history.entries.length,
+      index: D.history.index,
+      selected: !!D.selection,
+      bounds: D.selection?.bounds,
+    };
+    return { before, after, undone };
+  });
+  expect(result.after.size).toEqual([32, 24]);
+  expect(result.after.entries).toBe(result.before.entries + 1);
+  expect(result.after.label).toBe('Crop to selection');
+  expect(result.after.selected).toBe(false);
+  expect(result.undone.size).toEqual([64, 64]);
+  expect(result.undone.index).toBe(result.before.entries - 1);
+  expect(result.undone.selected).toBe(true);
+  expect(result.undone.bounds).toEqual({ x: 8, y: 8, w: 32, h: 24 });
 });

@@ -38,3 +38,25 @@ export function importAccept() {
   }
   return [...extensions, ...types].join(',');
 }
+
+/* `showOpenFilePicker` needs a type map; derive it from the same importers so
+   a new format appears in the native picker without a shell edit. */
+export function pickerTypes() {
+  const accept = Object.create(null);
+  for (const importer of importerRegistry.items) {
+    if (!importer.accept) continue;
+    const extensions = accept[importer.accept] || (accept[importer.accept] = []);
+    for (const extension of importer.extensions) {
+      if (!extensions.includes(extension)) extensions.push(extension);
+    }
+  }
+  const project = accept['application/zip'] || ['.dpx'];
+  const images = {};
+  for (const [type, extensions] of Object.entries(accept)) {
+    if (type !== 'application/zip') images[type] = extensions;
+  }
+  return [
+    { description: 'DEADPIXEL project', accept: { 'application/zip': project } },
+    { description: 'Images', accept: images },
+  ];
+}

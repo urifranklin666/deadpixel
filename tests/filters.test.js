@@ -29,6 +29,21 @@ test('async Signal Rack fallback matches synchronous output', async () => {
   assert.deepEqual(actual, expected);
 });
 
+test('Signal Rack reports stage progress and honors an abort signal', () => {
+  const effects = [
+    { id: 'a', filter: 'invert', params: {} },
+    { id: 'b', filter: 'invert', params: {} },
+  ];
+  const progress = [];
+  processSignalPixels(sample(), 2, 2, effects, 7, { progress: (value) => progress.push(value) });
+  assert.deepEqual(progress.map((value) => [value.done, value.total, value.filter]), [[1, 2, 'invert'], [2, 2, 'invert']]);
+
+  const controller = new AbortController();
+  controller.abort();
+  assert.throws(() => processSignalPixels(sample(), 2, 2, effects, 7, { signal: controller.signal }),
+    (error) => error.name === 'AbortError');
+});
+
 test('Signal Rack module mix blends processed and original pixels', () => {
   const original = sample();
   const dry = processSignalPixels(sample(), 2, 2, [{ id: 'x', filter: 'invert', params: {}, mix: 0 }], 1);

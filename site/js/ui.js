@@ -754,6 +754,35 @@ export function buildCommands(app) {
     wrapped.requiresDoc = true;
     return wrapped;
   };
+  const activeLayer = () => app.doc?.activeLayer || null;
+  const hasSelection = () => { const sel = app.doc?.selection; return !!sel && !sel.isEmpty; };
+  const isGroup = () => activeLayer()?.type === 'group';
+  const isText = () => activeLayer()?.type === 'text';
+  const canEditPixels = () => {
+    const layer = activeLayer();
+    return !!layer && layer.type === 'raster' && !layer.locked;
+  };
+  const canFilter = () => {
+    const layer = activeLayer();
+    return !!layer && (layer.type === 'raster' || layer.type === 'text') && !layer.locked;
+  };
+  const hasLayerBelow = () => {
+    const layer = activeLayer();
+    const at = layer ? app.doc?.locate(layer.id) : null;
+    return !!at && at.index > 0;
+  };
+  const hasLayerAbove = () => {
+    const layer = activeLayer();
+    const at = layer ? app.doc?.locate(layer.id) : null;
+    return !!at && at.index < at.list.length - 1;
+  };
+  const hasMask = () => !!activeLayer()?.mask;
+  /* An `enabled` predicate may carry the short reason shown when it is false. */
+  const available = (reason, test) => {
+    const predicate = () => !!(app.doc && test());
+    predicate.reason = reason;
+    return predicate;
+  };
   const cmds = {
     'file.new': { label: 'New…', key: 'Ctrl+Alt+N', run: () => newDocDialog(app) },
     'file.templates': { label: 'New From Template…', key: null, run: () => { templateGalleryDialog(app); } },
@@ -775,7 +804,7 @@ export function buildCommands(app) {
     'file.share': { label: 'Share Link…', key: null, run: needDoc(() => shareDialog(app)) },
     'file.shares': { label: 'Manage Share Links…', key: null, run: () => { shareLedgerDialog(app); } },
     // exporters are registered in io.js and become commands below
-    'file.export.selpng': { label: 'Export Selection (PNG)…', key: null, run: needDoc(() => {
+    'file.export.selpng': { label: 'Export Selection (PNG)…', key: null, enabled: available('NEEDS A SELECTION', hasSelection), run: needDoc(() => {
       const b = D().selection?.bounds;
       if (!b) { app.toast('NOTHING SELECTED', true); return; }
       exportDialog(app, 'png', b);
@@ -785,8 +814,8 @@ export function buildCommands(app) {
 
     'edit.undo': { label: 'Undo', key: 'Ctrl+Z', enabled: () => !!D()?.history.canUndo, run: needDoc(() => { D().history.undo(); app.requestRender(); }) },
     'edit.redo': { label: 'Redo', key: 'Ctrl+Shift+Z', enabled: () => !!D()?.history.canRedo, run: needDoc(() => { D().history.redo(); app.requestRender(); }) },
-    'edit.fill': { label: 'Fill With Foreground', key: null, run: needDoc(() => app.fillActive()) },
-    'edit.clear': { label: 'Clear', key: 'Delete', run: needDoc(() => app.clearActive()) },
+    'edit.fill': { label: 'Fill With Foreground', key: null, enabled: available('NEEDS A RASTER LAYER', canEditPixels), run: needDoc(() => app.fillActive()) },
+    'edit.clear': { label: 'Clear', key: 'Delete', enabled: available('NEEDS A RASTER LAYER', canEditPixels), run: needDoc(() => app.clearActive()) },
     'edit.copymerged': { label: 'Copy Merged', key: 'Ctrl+Shift+C', run: needDoc(async () => {
       try {
         await copyMergedToClipboard(D());
@@ -795,14 +824,18 @@ export function buildCommands(app) {
         toast(error?.message || 'COPY FAILED', true);
       }
     })},
-    'edit.transform': { label: 'Free Transform', key: 'Ctrl+T', run: needDoc(() => app.enterTransform()) },
+    'edit.transform': { label: 'Free Transform', key: 'Ctrl+T', enabled: available('ADJUSTMENT LAYER — EDIT ITS MASK INSTEAD', () => { const layer = activeLayer(); return !!layer && !layer.locked && layer.type !== 'adjust'; }), run: needDoc(() => app.enterTransform()) },
 
     'image.size': { label: 'Image Size…', key: null, run: needDoc(() => imageSizeDialog(app)) },
     'image.canvas': { label: 'Canvas Size…', key: null, run: needDoc(() => canvasSizeDialog(app)) },
-    'image.cropsel': { label: 'Crop To Selection', key: null, run: needDoc(() => {
+    'image.cropsel': { label: 'Crop To Selection', key: null, enabled: available('NEEDS A SELECTION', hasSelection), run: needDoc(() => {
       const b = D().selection?.bounds;
       if (!b) { toast('NO SELECTION', true); return; }
-      D().deselect(); D().crop(b); app.fitView();
+      D().history.transaction('Crop to selection', () => {
+        D().deselect();
+        D().crop(b);
+      });
+      app.fitView();
     })},
     'image.rot90': { label: 'Rotate 90° CW', key: null, run: needDoc(() => { D().rotateDoc(90); app.fitView(); }) },
     'image.rot270': { label: 'Rotate 90° CCW', key: null, run: needDoc(() => { D().rotateDoc(270); app.fitView(); }) },
@@ -811,24 +844,24 @@ export function buildCommands(app) {
     'image.flipv': { label: 'Flip Vertical', key: null, run: needDoc(() => D().flipDoc(false)) },
 
     'layer.new': { label: 'New Layer', key: 'Ctrl+Shift+N', run: needDoc(() => D().addLayer()) },
-    'layer.dupe': { label: 'Duplicate Layer', key: 'Ctrl+J', run: needDoc(() => D().duplicateLayer()) },
-    'layer.delete': { label: 'Delete Layer', key: null, run: needDoc(() => D().removeLayer()) },
-    'layer.up': { label: 'Move Layer Up', key: null, run: needDoc(() => D().moveWithinSiblings(D()._activeId, 1)) },
-    'layer.down': { label: 'Move Layer Down', key: null, run: needDoc(() => D().moveWithinSiblings(D()._activeId, -1)) },
-    'layer.group': { label: 'Group Layers', key: 'Ctrl+G', run: needDoc(() => {
+    'layer.dupe': { label: 'Duplicate Layer', key: 'Ctrl+J', enabled: available('NEEDS A LAYER', () => !!activeLayer()), run: needDoc(() => D().duplicateLayer()) },
+    'layer.delete': { label: 'Delete Layer', key: null, enabled: available('NEEDS ANOTHER LAYER', () => D().flatLayers.filter(layer => layer.type !== 'group').length > 1), run: needDoc(() => D().removeLayer()) },
+    'layer.up': { label: 'Move Layer Up', key: null, enabled: available('NO LAYER ABOVE TO SWAP WITH', hasLayerAbove), run: needDoc(() => D().moveWithinSiblings(D()._activeId, 1)) },
+    'layer.down': { label: 'Move Layer Down', key: null, enabled: available('NO LAYER BELOW TO SWAP WITH', hasLayerBelow), run: needDoc(() => D().moveWithinSiblings(D()._activeId, -1)) },
+    'layer.group': { label: 'Group Layers', key: 'Ctrl+G', enabled: available('NEEDS A LAYER', () => !!activeLayer()), run: needDoc(() => {
       if (!D().groupFromActive()) app.toast('LAYER GROUP NESTING LIMIT REACHED', true);
     }) },
-    'layer.clip': { label: 'Create Clipping Mask', key: 'Ctrl+Alt+G', run: needDoc(() => D().setClipped()) },
-    'layer.merge': { label: 'Merge Down', key: 'Ctrl+E', run: needDoc(() => {
+    'layer.clip': { label: 'Create Clipping Mask', key: 'Ctrl+Alt+G', enabled: available('NEEDS A LAYER BELOW', hasLayerBelow), run: needDoc(() => D().setClipped()) },
+    'layer.merge': { label: 'Merge Down', key: 'Ctrl+E', enabled: available('NEEDS A LAYER BELOW', hasLayerBelow), run: needDoc(() => {
       if (!D().mergeDown()) app.toast('MERGE DOWN NEEDS TWO LAYERS THAT CAN BE COMBINED WITHOUT CHANGING THE IMAGE', true);
     }) },
-    'layer.rasterizegroup': { label: 'Merge Group Contents', key: null, run: needDoc(() => {
+    'layer.rasterizegroup': { label: 'Merge Group Contents', key: null, enabled: available('SELECT A GROUP', isGroup), run: needDoc(() => {
       const l = D().activeLayer;
       if (l?.type !== 'group') app.toast('SELECT A GROUP TO MERGE ITS CONTENTS', true);
       else if (!D().rasterizeGroup()) app.toast('PASS THROUGH NEEDS LAYERS OUTSIDE THIS GROUP', true);
     })},
     'layer.flatten': { label: 'Flatten Image', key: null, run: needDoc(() => D().flatten()) },
-    'layer.rasterize': { label: 'Rasterize Text', key: null, run: needDoc(() => D().rasterizeLayer()) },
+    'layer.rasterize': { label: 'Rasterize Text', key: null, enabled: available('SELECT A TEXT LAYER', isText), run: needDoc(() => D().rasterizeLayer()) },
 
     'layer.maskreveal': { label: 'Layer Mask ▸ Reveal All', key: null, run: needDoc(() => { D().addLayerMask(null, 'reveal-all'); app.setMaskTarget(true); }) },
     'layer.maskhide': { label: 'Layer Mask ▸ Hide All', key: null, run: needDoc(() => { D().addLayerMask(null, 'hide-all'); app.setMaskTarget(true); }) },
@@ -842,14 +875,14 @@ export function buildCommands(app) {
       D().addLayerMask(null, 'hide-sel', 'Hide-selection mask');
       app.setMaskTarget(true);
     })},
-    'layer.masktoggle': { label: 'Layer Mask ▸ Disable / Enable', key: null, run: needDoc(() => { D().toggleLayerMaskEnabled(); app.setMaskTarget(app.maskTarget); }) },
-    'layer.maskapply': { label: 'Layer Mask ▸ Apply', key: null, run: needDoc(() => {
+    'layer.masktoggle': { label: 'Layer Mask ▸ Disable / Enable', key: null, enabled: available('NO LAYER MASK', hasMask), run: needDoc(() => { D().toggleLayerMaskEnabled(); app.setMaskTarget(app.maskTarget); }) },
+    'layer.maskapply': { label: 'Layer Mask ▸ Apply', key: null, enabled: available('NO LAYER MASK', hasMask), run: needDoc(() => {
       const l = D().activeLayer;
       if (!l?.mask) { app.toast('THIS LAYER HAS NO MASK', true); return; }
       D().deleteLayerMask(null, true, 'Apply mask');
       app.setMaskTarget(false);
     })},
-    'layer.maskdelete': { label: 'Layer Mask ▸ Delete', key: null, run: needDoc(() => {
+    'layer.maskdelete': { label: 'Layer Mask ▸ Delete', key: null, enabled: available('NO LAYER MASK', hasMask), run: needDoc(() => {
       if (!D().activeLayer?.mask) { app.toast('THIS LAYER HAS NO MASK', true); return; }
       D().deleteLayerMask(null, false);
       app.setMaskTarget(false);
@@ -860,23 +893,23 @@ export function buildCommands(app) {
     'select.invert': { label: 'Invert Selection', key: 'Ctrl+Shift+I', run: needDoc(() => D().invertSelection()) },
     'select.quickmask': { label: 'Quick Mask (Q to exit)', key: 'Q', run: needDoc(() => app.setQuickMask(!app.quickMask)) },
     'select.bycolor': { label: 'Select By Color', key: null, run: needDoc(() => app.setTool('colorsel')) },
-    'select.feather': { label: 'Feather Selection…', key: null, run: needDoc(async () => {
+    'select.feather': { label: 'Feather Selection…', key: null, enabled: available('NEEDS A SELECTION', hasSelection), run: needDoc(async () => {
       if (!D().selection || D().selection.isEmpty) { app.toast('NOTHING SELECTED', true); return; }
       const px = await selectRadiusDialog('FEATHER SELECTION', 'Feather radius px', 4);
       if (px && !D().featherSelection(px)) app.toast('NOTHING SELECTED', true);
     }) },
-    'select.expand': { label: 'Expand Selection…', key: null, run: needDoc(async () => {
+    'select.expand': { label: 'Expand Selection…', key: null, enabled: available('NEEDS A SELECTION', hasSelection), run: needDoc(async () => {
       if (!D().selection || D().selection.isEmpty) { app.toast('NOTHING SELECTED', true); return; }
       const px = await selectRadiusDialog('EXPAND SELECTION', 'Expand by px', 4);
       if (px && !D().growSelection(px)) app.toast('NOTHING SELECTED', true);
     }) },
-    'select.contract': { label: 'Contract Selection…', key: null, run: needDoc(async () => {
+    'select.contract': { label: 'Contract Selection…', key: null, enabled: available('NEEDS A SELECTION', hasSelection), run: needDoc(async () => {
       if (!D().selection || D().selection.isEmpty) { app.toast('NOTHING SELECTED', true); return; }
       const px = await selectRadiusDialog('CONTRACT SELECTION', 'Contract by px', 4);
       if (px && !D().growSelection(px, true)) app.toast('NOTHING SELECTED', true);
     }) },
 
-    'filter.repeat': { label: 'Repeat Last Filter', key: 'Ctrl+F', run: needDoc(() => app.repeatLastFilter()) },
+    'filter.repeat': { label: 'Repeat Last Filter', key: 'Ctrl+F', enabled: available('NO LAST FILTER', () => !!app.lastFilter), run: needDoc(() => app.repeatLastFilter()) },
 
     'view.zoomin': { label: 'Zoom In', key: 'Ctrl+=', run: needDoc(() => app.zoomAt(null, null, 1.25)) },
     'view.zoomout': { label: 'Zoom Out', key: 'Ctrl+-', run: needDoc(() => app.zoomAt(null, null, 1 / 1.25)) },
@@ -898,7 +931,7 @@ export function buildCommands(app) {
   };
   // adjustments + filters as commands
   for (const f of FILTERS) {
-    cmds['fx.' + f.id] = { label: f.name + (f.params.length ? '…' : ''), key: null, run: needDoc(() => filterDialog(app, f.id)) };
+    cmds['fx.' + f.id] = { label: f.name + (f.params.length ? '…' : ''), key: null, enabled: available('RASTER LAYER ONLY', canFilter), run: needDoc(() => filterDialog(app, f.id)) };
   }
   // exporters as commands
   for (const exporter of exporterRegistry.items) {
@@ -946,7 +979,9 @@ export function buildCommands(app) {
 }
 
 const MENU_LAYOUT = [
-  ['FILE', ['file.new', 'file.templates', 'file.open', 'file.place', null, 'file.save', 'file.saveas', 'file.share', 'file.shares', null, 'file.export.png', 'file.export.jpeg', 'file.export.webp', 'file.export.psd', null, 'file.export.selpng', 'file.export.layers', null, 'file.windows']],
+  ['FILE', ['file.new', 'file.templates', 'file.open', 'file.place', null, 'file.save', 'file.saveas', 'file.share', 'file.shares', null,
+    { sub: 'EXPORT', items: () => exporterRegistry.items.map(exporter => 'file.export.' + exporter.id) },
+    null, 'file.export.selpng', 'file.export.layers', null, 'file.windows']],
   ['EDIT', ['edit.undo', 'edit.redo', null, 'edit.fill', 'edit.clear', 'edit.copymerged', null, 'edit.transform']],
   ['IMAGE', ['image.size', 'image.canvas', 'image.cropsel', null,
     { sub: 'ADJUSTMENTS', items: () => FILTERS.filter(f => f.group === 'adjust').map(f => 'fx.' + f.id) },
@@ -969,6 +1004,25 @@ export function buildMenus(app) {
   const closeAll = () => { nav.querySelectorAll('.menu-root.open').forEach(r => r.classList.remove('open')); openRoot = null; };
   document.addEventListener('pointerdown', (e) => { if (!nav.contains(e.target)) closeAll(); });
 
+  const commandState = (cmd) => {
+    const locked = !app.doc && cmd.requiresDoc;
+    const unavailable = !locked && cmd.enabled && !cmd.enabled();
+    return {
+      off: locked || unavailable,
+      reason: locked ? 'OPEN A DOCUMENT FIRST' : unavailable ? (cmd.enabled?.reason || 'UNAVAILABLE') : '',
+    };
+  };
+  const sync = () => {
+    nav.querySelectorAll('.menu-item[data-command]').forEach((item) => {
+      const cmd = app.cmd[item.dataset.command];
+      if (!cmd) return;
+      const { off, reason } = commandState(cmd);
+      item.classList.toggle('disabled', off);
+      item.setAttribute('aria-disabled', String(off));
+      item.title = reason;
+    });
+  };
+
   const buildItems = (drop, ids) => {
     for (const id of ids) {
       if (id === null) { drop.appendChild(el('div', 'menu-sep')); continue; }
@@ -985,9 +1039,15 @@ export function buildMenus(app) {
       const cmd = app.cmd[id];
       if (!cmd) continue;
       const item = el('button', 'menu-item');
+      item.dataset.command = id;
       item.appendChild(el('span', 'mi-label', cmd.label));
       item.appendChild(el('span', 'mi-key', cmd.key || ''));
-      item.addEventListener('click', () => { closeAll(); cmd.run(); });
+      item.addEventListener('click', () => {
+        const { off, reason } = commandState(cmd);
+        if (off) { closeAll(); if (reason) toast(reason, true); return; }
+        closeAll();
+        cmd.run();
+      });
       drop.appendChild(item);
     }
   };
@@ -1008,6 +1068,8 @@ export function buildMenus(app) {
     root.append(btn, drop);
     nav.appendChild(root);
   }
+  app.refreshMenus = sync;
+  sync();
 }
 
 /* ============================ toolbar ============================ */
@@ -1133,6 +1195,7 @@ export function buildPalette(app) {
       const locked = !app.doc && item.requiresDoc;
       const unavailable = !locked && item.enabled && !item.enabled();
       const off = locked || unavailable;
+      const reason = unavailable ? (item.enabled?.reason || 'UNAVAILABLE') : '';
       const row = el('button', 'palette-item' + (off ? ' off' : ''));
       row.type = 'button';
       row.setAttribute('role', 'option');
@@ -1140,7 +1203,7 @@ export function buildPalette(app) {
       row.setAttribute('aria-disabled', String(off));
       row.append(
         el('span', 'p-label', item.label),
-        el('span', 'p-group', locked ? 'NEEDS DOCUMENT' : unavailable ? 'UNAVAILABLE' : item.group),
+        el('span', 'p-group', locked ? 'NEEDS DOCUMENT' : unavailable ? reason : item.group),
         el('span', 'p-key', item.key),
       );
       row.addEventListener('pointerenter', () => { selected = index; paint(); });
@@ -1174,7 +1237,7 @@ export function buildPalette(app) {
     }
     if (item.enabled && !item.enabled()) {
       close();
-      toast('DIRECTIVE UNAVAILABLE', true);
+      toast(item.enabled.reason || 'DIRECTIVE UNAVAILABLE', true);
       return;
     }
     remember(item.id);

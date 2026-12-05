@@ -2,6 +2,7 @@
 
 import { makeCanvas, copyCanvas, clamp } from './engine.js';
 import { createRegistry } from './registry.js';
+import { createWorkerRpc } from './worker-rpc.js';
 
 function seeded(seed) {
   let a = (Number(seed) || 0x6d2b79f5) >>> 0;
@@ -513,71 +514,55 @@ export function processFilterPixels(data, w, h, filterId, params = {}) {
   return pixels;
 }
 
-let processingWorker = null;
-let processingJobId = 0;
-const processingJobs = new Map();
-export const processingStats = { completed: 0, cancelled: 0, lastMs: 0, queued: 0, peakQueued: 0, stageHits: 0, stageMisses: 0, cacheBytes: 0, cacheLimited: false, previewScale: 1, moduleMs: {} };
+let processingRpc = null;
+export const processingStats = { completed: 0, cancelled: 0, lastMs: 0, queued: 0, peakQueued: 0, stageHits: 0, stageMisses: 0, cacheBytes: 0, cacheLimited: false, previewScale: 1, moduleMs: {}, progress: null };
 const MAX_STAGE_CACHE_BYTES = 64 * 1024 * 1024;
 
-function cancelProcessingJobs(kind) {
-  const matches = [...processingJobs.entries()].filter(([, job]) => job.kind === kind);
-  if (!matches.length) return;
-  for (const [id, job] of processingJobs) {
-    processingJobs.delete(id);
-    processingStats.cancelled++;
-    job.reject(new DOMException('Superseded processing job', 'AbortError'));
-  }
-  // Pixel kernels are synchronous inside the worker; termination is the only
-  // way to stop a currently running obsolete job rather than merely ignore it.
-  processingWorker?.terminate();
-  processingWorker = null;
+function getProcessingRpc() {
+  if (processingRpc) return processingRpc;
+  processingRpc = createWorkerRpc({
+    name: 'processing',
+    url: new URL('./processing-worker.js', import.meta.url),
+    type: 'module',
+  });
+  return processingRpc;
 }
 
-function getProcessingWorker() {
-  if (processingWorker || typeof Worker === 'undefined') return processingWorker;
-  try {
-    processingWorker = new Worker(new URL('./processing-worker.js', import.meta.url), { type: 'module' });
-    processingWorker.onmessage = ({ data }) => {
-      const job = processingJobs.get(data.id);
-      if (!job) return;
-      processingJobs.delete(data.id);
-      processingStats.queued = processingJobs.size;
+function settleStats(rpc, moduleId) {
+  return ({ status, ms }) => {
+    processingStats.queued = rpc.pending;
+    if (status === 'resolved' || status === 'fallback') {
       processingStats.completed++;
-      processingStats.lastMs = performance.now() - job.started;
-      if (job.module) processingStats.moduleMs[job.module] = Math.round(processingStats.lastMs * 10) / 10;
-      data.error ? job.reject(new Error(data.error)) : job.resolve(new Uint8ClampedArray(data.buffer));
-    };
-    processingWorker.onerror = (event) => {
-      for (const job of processingJobs.values()) {
-        try { job.resolve(job.fallback()); }
-        catch (error) { job.reject(error); }
-      }
-      processingJobs.clear();
-      processingWorker?.terminate();
-      processingWorker = null;
-    };
-  } catch (_) { processingWorker = null; }
-  return processingWorker;
+      processingStats.lastMs = ms;
+      if (moduleId) processingStats.moduleMs[moduleId] = Math.round(ms * 10) / 10;
+    } else if (status === 'cancelled') {
+      processingStats.cancelled++;
+    }
+  };
 }
 
 export function processFilterPixelsAsync(data, w, h, filterId, params = {}) {
-  const worker = getProcessingWorker();
   const pixels = new Uint8ClampedArray(data);
-  if (!worker) return Promise.resolve(processFilterPixels(pixels, w, h, filterId, params));
-  const id = ++processingJobId;
-  return new Promise((resolve, reject) => {
-    processingJobs.set(id, {
-      resolve, reject, kind: 'filter', started: performance.now(),
-      fallback: () => processFilterPixels(new Uint8ClampedArray(data), w, h, filterId, params),
-    });
-    processingStats.queued = processingJobs.size; processingStats.peakQueued = Math.max(processingStats.peakQueued, processingStats.queued);
-    worker.postMessage({ id, kind: 'filter', buffer: pixels.buffer, w, h, filterId, params }, [pixels.buffer]);
+  const rpc = getProcessingRpc();
+  const promise = rpc.post('filter', { buffer: pixels.buffer, w, h, filterId, params }, {
+    transfer: [pixels.buffer],
+    fallback: () => processFilterPixels(new Uint8ClampedArray(data), w, h, filterId, params).buffer,
+    onSettle: settleStats(rpc, filterId),
   });
+  processingStats.queued = rpc.pending;
+  processingStats.peakQueued = Math.max(processingStats.peakQueued, processingStats.queued);
+  return promise.then(buffer => new Uint8ClampedArray(buffer));
 }
 
-export function processSignalPixels(data, w, h, effects, seed = 0) {
+export function processSignalPixels(data, w, h, effects, seed = 0, controls = {}) {
   const pixels = data instanceof Uint8ClampedArray ? data : new Uint8ClampedArray(data);
-  for (let i = 0; i < (effects || []).length; i++) {
+  const total = (effects || []).length;
+  for (let i = 0; i < total; i++) {
+    if (controls.signal?.aborted) {
+      const error = new Error('Superseded processing job');
+      error.name = 'AbortError';
+      throw error;
+    }
     const effect = effects[i];
     if (effect.enabled === false) continue;
     const effectSeed = hashSeed(`${seed}:${effect.id || effect.filter}:${effect._signalIndex ?? i}`);
@@ -595,24 +580,28 @@ export function processSignalPixels(data, w, h, effects, seed = 0) {
         for (let c = 0; c < 4; c++) pixels[p + c] = before[p + c] + (pixels[p + c] - before[p + c]) * amount;
       }
     }
+    controls.progress?.({ done: i + 1, total, filter: effect.filter });
   }
   return pixels;
 }
 
-export function processSignalPixelsAsync(data, w, h, effects, seed = 0) {
-  const worker = getProcessingWorker();
+export function processSignalPixelsAsync(data, w, h, effects, seed = 0, controls = {}) {
   const pixels = new Uint8ClampedArray(data);
-  if (!worker) return Promise.resolve(processSignalPixels(pixels, w, h, effects, seed));
-  const id = ++processingJobId;
-  return new Promise((resolve, reject) => {
-    processingJobs.set(id, {
-      resolve, reject, kind: 'signal', started: performance.now(),
-      module: effects?.length === 1 ? effects[0].filter : null,
-      fallback: () => processSignalPixels(new Uint8ClampedArray(data), w, h, effects, seed),
-    });
-    processingStats.queued = processingJobs.size; processingStats.peakQueued = Math.max(processingStats.peakQueued, processingStats.queued);
-    worker.postMessage({ id, kind: 'signal', buffer: pixels.buffer, w, h, effects, seed }, [pixels.buffer]);
+  const rpc = getProcessingRpc();
+  const moduleId = effects?.length === 1 ? effects[0].filter : null;
+  const promise = rpc.post('signal', { buffer: pixels.buffer, w, h, effects, seed }, {
+    transfer: [pixels.buffer],
+    signal: controls.signal || null,
+    onProgress: (value) => {
+      processingStats.progress = value;
+      controls.onProgress?.(value);
+    },
+    fallback: () => processSignalPixels(new Uint8ClampedArray(data), w, h, effects, seed).buffer,
+    onSettle: settleStats(rpc, moduleId),
   });
+  processingStats.queued = rpc.pending;
+  processingStats.peakQueued = Math.max(processingStats.peakQueued, processingStats.queued);
+  return promise.then(buffer => new Uint8ClampedArray(buffer));
 }
 
 /* Apply filter to a layer canvas, honoring selection mask. */
@@ -693,7 +682,7 @@ export function processSignalStack(canvas, effects, seed = 0, cache = null) {
   ctx.putImageData(image, 0, 0);
 }
 
-export function processSignalStackAsync(canvas, effects, seed = 0, cache = null) {
+export function processSignalStackAsync(canvas, effects, seed = 0, cache = null, controls = {}) {
   const maxPreviewPixels = 2_000_000;
   if (canvas.width * canvas.height > maxPreviewPixels) {
     const scale = Math.sqrt(maxPreviewPixels / (canvas.width * canvas.height));
@@ -704,7 +693,7 @@ export function processSignalStackAsync(canvas, effects, seed = 0, cache = null)
     preview.getContext('2d').drawImage(canvas, 0, 0, w, h);
     const pctx = preview.getContext('2d', { willReadFrequently: true });
     const input = pctx.getImageData(0, 0, w, h);
-    return processSignalPixelsAsync(input.data, w, h, effects, seed).then((pixels) => {
+    return processSignalPixelsAsync(input.data, w, h, effects, seed, controls).then((pixels) => {
       const image = pctx.createImageData(w, h); image.data.set(pixels); pctx.putImageData(image, 0, 0);
       const output = makeCanvas(canvas.width, canvas.height);
       output.getContext('2d').drawImage(preview, 0, 0, output.width, output.height);
@@ -718,7 +707,7 @@ export function processSignalStackAsync(canvas, effects, seed = 0, cache = null)
   let pixels = start ? new Uint8ClampedArray(cache.stages[start - 1]) : image.data;
   return (async () => {
     for (let i = start; i < (effects || []).length; i++) {
-      pixels = await processSignalPixelsAsync(pixels, canvas.width, canvas.height, [{ ...effects[i], _signalIndex: i }], seed);
+      pixels = await processSignalPixelsAsync(pixels, canvas.width, canvas.height, [{ ...effects[i], _signalIndex: i }], seed, controls);
       storeStage(cache, i, keys, pixels);
     }
     if (cache) { cache.keys = keys; cache.stages.length = keys.length; }

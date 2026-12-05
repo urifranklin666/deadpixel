@@ -1,11 +1,15 @@
 {
-  "version": "2.18.0",
-  "build": "117dbd7",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.18.0",
+  "version": "2.19.0",
+  "build": "7ed19f3",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.19.0",
   "notes": [
-    "The .dpx reader normalizes v1, v2, and v3 metadata through a migration table to v4, then runs a single tree builder. The flat-layer branch is gone.",
-    "Migration coverage checks active-layer selection, text layers, clipping defaults, and preserved seeds.",
-    "Undo and redo commands expose enablement; the command deck marks them UNAVAILABLE when history cannot move.",
-    "Older .dpx metadata that omitted visibility, opacity, or blend now opens with sane defaults instead of hidden or zero-opacity layers."
+    "TIFF import: classic little- or big-endian files with 8/16-bit unsigned samples, chunky or planar strips, RGB, grayscale, palette, and alpha. Uncompressed, LZW, DEFLATE, and PackBits strips decode; tiles, CMYK/Lab, floating-point samples, and BigTIFF are rejected with explicit messages.",
+    "TIFF export: a flattened 8-bit RGBA file in one uncompressed strip.",
+    "PDF export: a single-page file with the flattened frame embedded as a JPEG (DCTDecode), including selection crops and 1×/2×/4× scale.",
+    "AVIF import through the existing image importer path.",
+    "Command availability now names the missing precondition — NEEDS A SELECTION, NO LAYER MASK, RASTER LAYER ONLY, and so on — in the command deck, the menus, and shortcut handling.",
+    "History.transaction() groups several edits into one undo step; Crop To Selection now records one entry instead of two.",
+    "The processing, PNG-encode, and ZIP workers share one typed RPC protocol with request ids, progress messages, cancellation, and a main-thread fallback. Signal Rack processing reports per-module progress.",
+    "The native file picker derives its types from the importer registry, so a new importer reaches the desktop picker without a shell edit."
   ]
 }

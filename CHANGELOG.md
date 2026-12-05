@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.19.0
+
+### Added
+
+- TIFF import: classic little- or big-endian files with 8/16-bit unsigned samples, chunky or planar strips, RGB, grayscale, palette, and alpha. Uncompressed, LZW, DEFLATE, and PackBits strips decode; tiles, CMYK/Lab, floating-point samples, and BigTIFF are rejected with explicit messages.
+- TIFF export: a flattened 8-bit RGBA file in one uncompressed strip.
+- PDF export: a single-page file with the flattened frame embedded as a JPEG (`DCTDecode`), including selection crops and 1×/2×/4× scale.
+- AVIF import through the existing image importer path.
+- Command availability now names the missing precondition — `NEEDS A SELECTION`, `NO LAYER MASK`, `RASTER LAYER ONLY`, and so on — in the command deck, the menus, and shortcut handling.
+- `History.transaction()` groups several edits into one undo step; Crop To Selection now records one entry instead of two.
+
+### Changed
+
+- The processing, PNG-encode, and ZIP workers share one typed RPC protocol with request ids, progress messages, cancellation, and a main-thread fallback. Signal Rack processing reports per-module progress.
+- The native file picker derives its types from the importer registry, so a new importer reaches the desktop picker without a shell edit.
+
+### Internal
+
+- Unit coverage for the worker protocol, history transactions, PDF structure, TIFF decoding variants, and generated picker types; browser coverage for TIFF opening, PDF export, precondition labels, menu refresh, and single-step crop undo.
+
 ## 2.18.0
 
 ### Changed

@@ -247,7 +247,8 @@ export class Compositor {
 
     if (this.#jobs.get(owner)?.key !== key) {
       this.#finishJob(owner);
-      const job = { key };
+      const controller = new AbortController();
+      const job = { key, controller };
       this.#jobs.set(owner, job);
       this.doc.onProcessingChange?.(true);
       const accept = pixels => {
@@ -266,12 +267,17 @@ export class Compositor {
         this.compose(true, onReady);
         onReady?.();
       };
-      effectProcessorAsync(canvas, effects, signalSeed, stages).then(accept, () => accept(null));
+      effectProcessorAsync(canvas, effects, signalSeed, stages, { signal: controller.signal })
+        .then(accept, () => accept(null));
     }
     return { ...raw, complete: false };
   }
 
   #finishJob(owner) {
-    if (this.#jobs.delete(owner)) this.doc.onProcessingChange?.(false);
+    const job = this.#jobs.get(owner);
+    if (!job) return;
+    job.controller?.abort();
+    this.#jobs.delete(owner);
+    this.doc.onProcessingChange?.(false);
   }
 }

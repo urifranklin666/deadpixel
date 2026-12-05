@@ -1,10 +1,9 @@
-importScripts('./vendor/fflate.js');
+import './vendor/fflate.js';
+import { serveWorkerRpc } from './worker-rpc.js';
 
-self.onmessage = ({ data }) => {
-  try {
-    const zipped = fflate.zipSync(data.files, { level: 6 });
-    self.postMessage({ id: data.id, buffer: zipped.buffer }, [zipped.buffer]);
-  } catch (error) {
-    self.postMessage({ id: data.id, error: error?.message || String(error) });
-  }
-};
+serveWorkerRpc(self, {
+  zip({ files }) {
+    const zipped = fflate.zipSync(files, { level: 6 });
+    return { value: zipped.buffer, transfer: [zipped.buffer] };
+  },
+});

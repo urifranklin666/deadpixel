@@ -3,9 +3,9 @@
 import { Doc, Layer, TextLayer, clamp, makeCanvas, Selection } from './engine.js';
 import { TOOLS, toolById, transformTool } from './tools.js';
 import * as UI from './ui.js';
-import { openDpx, loadImageFile, docFromImage, docFromPsd, autosave, loadAutosaves, clearAutosave, deleteAutosave, docFromFiles, setAutosaveReporter, rememberRecentProject, listRecentProjects, fileFromRecentProject, updateRecentProject, forgetRecentProject } from './io.js';
+import { openDpx, loadImageFile, docFromImage, docFromPsd, docFromTiff, autosave, loadAutosaves, clearAutosave, deleteAutosave, docFromFiles, setAutosaveReporter, rememberRecentProject, listRecentProjects, fileFromRecentProject, updateRecentProject, forgetRecentProject } from './io.js';
 import { processSignalStack, processSignalStackAsync } from './filters.js';
-import { importerFor, importAccept } from './formats.js';
+import { importerFor, importAccept, pickerTypes } from './formats.js';
 import { APP_VERSION } from './version.js';
 import { decryptShare } from './share.js';
 
@@ -59,7 +59,7 @@ class App {
     this.setMaskTarget(false);
     this.setQuickMask(false);
     doc.effectProcessor = (canvas, effects, seed, cache) => processSignalStack(canvas, doc.effectsWithMasks(effects), seed, cache);
-    doc.effectProcessorAsync = (canvas, effects, seed, cache) => processSignalStackAsync(canvas, doc.effectsWithMasks(effects), seed, cache);
+    doc.effectProcessorAsync = (canvas, effects, seed, cache, controls) => processSignalStackAsync(canvas, doc.effectsWithMasks(effects), seed, cache, controls);
     let processingJobs = 0;
     doc.onProcessingChange = (active) => {
       processingJobs = Math.max(0, processingJobs + (active ? 1 : -1));
@@ -86,6 +86,7 @@ class App {
           this.refreshSignalMasks?.();
         }
       }
+      this.refreshMenus?.();
       this.requestRender();
       this.refreshTitle();
       this._layersDirty = true;
@@ -94,6 +95,7 @@ class App {
     });
     doc.history.addEventListener('change', () => {
       this.refreshHistory?.();
+      this.refreshMenus?.();
       this._layersDirty = true;
       this._navThumbDirty = true;
       this._histogramDirty = true;
@@ -103,6 +105,7 @@ class App {
     this.refreshLayers?.();
     this.refreshHistory?.();
     this.refreshActions?.();
+    this.refreshMenus?.();
     this._navThumbDirty = true;
     this._histogramDirty = true;
     this.fitView();
@@ -613,10 +616,7 @@ class App {
       try {
         const [handle] = await showOpenFilePicker({
           multiple: false,
-          types: [
-            { description: 'DEADPIXEL project', accept: { 'application/zip': ['.dpx'] } },
-            { description: 'Images', accept: { 'image/*': ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.svg', '.psd'] } },
-          ],
+          types: pickerTypes(),
         });
         const file = await handle.getFile();
         await this.openFile(file, false, handle);
@@ -643,8 +643,11 @@ class App {
         this.toast('PROJECT LOADED: ' + doc.name);
         return;
       }
-      if (importKind === 'psd') {
-        const imported = docFromPsd(await file.arrayBuffer(), file.name.replace(/\.psd$/i, '').toUpperCase());
+      if (importKind === 'psd' || importKind === 'tiff') {
+        const label = importKind === 'psd' ? 'PSD' : 'TIFF';
+        const imported = importKind === 'psd'
+          ? docFromPsd(await file.arrayBuffer(), file.name.replace(/\.psd$/i, '').toUpperCase())
+          : docFromTiff(await file.arrayBuffer(), file.name.replace(/\.tiff?$/i, '').toUpperCase());
         if (asLayer && this.doc) {
           const D = this.doc;
           const layer = new Layer(D.width, D.height, imported.name.slice(0, 24));
@@ -652,10 +655,10 @@ class App {
           const w = imported.width * scale, h = imported.height * scale;
           layer.ctx.drawImage(imported.layers[0].canvas, (D.width - w) / 2, (D.height - h) / 2, w, h);
           D.addLayer(layer);
-          this.toast('PSD IMPORTED AS LAYER (FLATTENED)');
+          this.toast(label + ' IMPORTED AS LAYER (FLATTENED)');
         } else {
           this.attachDoc(imported);
-          this.toast('PSD OPENED (FLATTENED) · ' + imported.width + '×' + imported.height);
+          this.toast(label + ' OPENED (FLATTENED) · ' + imported.width + '×' + imported.height);
         }
         return;
       }
@@ -894,7 +897,8 @@ class App {
         (e.key.length === 1 ? e.key.toUpperCase() : e.key);
       const norm = combo.replace('Ctrl+Shift+Z', 'Ctrl+Shift+Z');
       for (const id in this.cmd) {
-        const k = this.cmd[id].key;
+        const cmd = this.cmd[id];
+        const k = cmd.key;
         if (!k) continue;
         const variants = [k];
         if (k === 'Ctrl+Shift+Z') variants.push('Ctrl+Y');
@@ -902,7 +906,9 @@ class App {
         if (k === 'Delete') variants.push('Backspace');
         if (variants.some(v => v.toLowerCase() === norm.toLowerCase())) {
           e.preventDefault();
-          this.cmd[id].run();
+          if (cmd.requiresDoc && !this.doc) return;
+          if (cmd.enabled && !cmd.enabled()) { this.toast(cmd.enabled.reason || 'DIRECTIVE UNAVAILABLE', true); return; }
+          cmd.run();
           return;
         }
       }

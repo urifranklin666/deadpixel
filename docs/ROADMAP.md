@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of 2026-11-29. Work is tracked in GitHub Issues; this file records
+Status as of 2026-12-05. Work is tracked in GitHub Issues; this file records
 the intent and the order.
 
 ## Phase 0 — Launchpad (done, v2.1.0)
@@ -25,8 +25,8 @@ the intent and the order.
 - [x] `register*` APIs with duplicate-id validation (#25)
 - [x] Command registry with `requiresDoc` (#25)
 - [x] Basic enablement: `requiresDoc` and undo/redo state (#25)
-- [ ] Undo transactions and richer enablement (#25)
-- [ ] Worker RPC with typed messages, progress, and cancellation
+- [x] Undo transactions and richer enablement (#25)
+- [x] Worker RPC with typed messages, progress, and cancellation (#25)
 - [x] `.dpx` migration table
 
 Exit: a new filter, tool, and exporter can be added in one file without editing
@@ -38,7 +38,7 @@ the shell, and the browser suite still passes.
 - [ ] Dirty-rect/tile invalidation and a texture cache per layer
 - [x] Flattened PSD import/export (8/16-bit RGB/grayscale in, 8-bit RGBA out)
 - [ ] Layered PSD import/export (#27)
-- [ ] TIFF/AVIF/SVG import; PDF export
+- [x] TIFF/AVIF/SVG import; TIFF and PDF export
 - [ ] 16-bit/float pipeline and ICC color management; CMYK preview (#28)
 - [x] Batch export: selection PNG, layer ZIP, copy merged
 - [ ] Recorded actions
