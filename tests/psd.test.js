@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePsd, isPsd, encodePsd } from '../site/js/psd.js';
-import { makeRawPsd, makeRlePsd } from './fixtures/psd.mjs';
+import { parsePsd, parsePsdLayers, isPsd, encodePsd } from '../site/js/psd.js';
+import { makeRawPsd, makeRlePsd, makeLayeredPsd } from './fixtures/psd.mjs';
 
 const rgba = () => ({
   width: 2,
@@ -82,4 +82,86 @@ test('encoded PSD round-trips through the parser', () => {
   assert.equal(parsed.depth, 8);
   assert.equal(parsed.mode, 3);
   assert.deepEqual([...parsed.data], [...data]);
+});
+
+const colorChannel = (length, r, g, b, a = 255) => ({
+  0: Uint8Array.from({ length }, () => r),
+  1: Uint8Array.from({ length }, () => g),
+  2: Uint8Array.from({ length }, () => b),
+  '-1': Uint8Array.from({ length }, () => a),
+});
+
+test('layered PSD reads names, bounds, opacity, blend, and channel offsets', () => {
+  const layered = parsePsdLayers(makeLayeredPsd({
+    width: 4, height: 4,
+    layers: [
+      { name: 'RED', channels: colorChannel(16, 255, 0, 0) },
+      {
+        name: 'BLUE', left: 1, top: 1, right: 3, bottom: 3, opacity: 128, blend: 'mul ', clipping: 1,
+        channels: colorChannel(4, 0, 0, 255),
+      },
+    ],
+  }));
+  assert.equal(layered.layers.length, 2);
+  assert.deepEqual(layered.layers.map((node) => node.name), ['RED', 'BLUE']);
+  const blue = layered.layers[1];
+  assert.equal(blue.blend, 'multiply');
+  assert.equal(blue.clipped, true);
+  assert.equal(blue.visible, true);
+  assert.ok(Math.abs(blue.opacity - 128 / 255) < 1e-9);
+  assert.deepEqual([blue.image.left, blue.image.top, blue.image.width, blue.image.height], [1, 1, 2, 2]);
+  assert.deepEqual([...blue.image.data.slice(0, 4)], [0, 0, 255, 255]);
+});
+
+test('hidden layers and masks preserve their flags', () => {
+  const layered = parsePsdLayers(makeLayeredPsd({
+    width: 2, height: 2,
+    layers: [{
+      name: 'MASKED', flags: 2,
+      channels: colorChannel(4, 10, 20, 30),
+      mask: { top: 0, left: 0, bottom: 2, right: 2, flags: 0, data: Uint8Array.of(0, 64, 128, 255) },
+    }],
+  }));
+  const node = layered.layers[0];
+  assert.equal(node.visible, false);
+  assert.equal(node.mask.enabled, true);
+  assert.deepEqual([...node.mask.data], [0, 64, 128, 255]);
+
+  const disabled = parsePsdLayers(makeLayeredPsd({
+    width: 2, height: 2,
+    layers: [{
+      name: 'MASKED', channels: colorChannel(4, 10, 20, 30),
+      mask: { top: 0, left: 0, bottom: 2, right: 2, flags: 2, data: Uint8Array.of(0, 0, 0, 0) },
+    }],
+  }));
+  assert.equal(disabled.layers[0].mask.enabled, false);
+});
+
+test('section dividers build a nested group in bottom-to-top order', () => {
+  const layered = parsePsdLayers(makeLayeredPsd({
+    width: 2, height: 2,
+    layers: [
+      { name: 'BASE', channels: colorChannel(4, 1, 2, 3) },
+      { name: 'group end', sectionType: 3, top: 0, left: 0, bottom: 0, right: 0 },
+      { name: 'CHILD', channels: colorChannel(4, 4, 5, 6) },
+      { name: 'SET', sectionType: 1, top: 0, left: 0, bottom: 0, right: 0 },
+    ],
+  }));
+  assert.deepEqual(layered.layers.map((node) => node.kind), ['layer', 'group']);
+  assert.equal(layered.layers[0].name, 'BASE');
+  assert.equal(layered.layers[1].name, 'SET');
+  assert.deepEqual(layered.layers[1].children.map((node) => node.name), ['CHILD']);
+});
+
+test('layered PSD rejects effects and adjustment payloads so the caller can flatten', () => {
+  const base = {
+    width: 2, height: 2,
+    layers: [{ name: 'FX', channels: colorChannel(4, 1, 2, 3), extraKeys: [{ key: 'lfx2', data: [0, 0, 0, 0] }] }],
+  };
+  assert.throws(() => parsePsdLayers(makeLayeredPsd(base)), /flattened composite/);
+  const adjustment = {
+    width: 2, height: 2,
+    layers: [{ name: 'ADJ', channels: {}, extraKeys: [{ key: 'brit', data: [0, 0] }] }],
+  };
+  assert.throws(() => parsePsdLayers(makeLayeredPsd(adjustment)), /flattened composite/);
 });

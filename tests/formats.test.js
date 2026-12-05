@@ -5,7 +5,7 @@ import '../site/js/io.js';
 
 test('exporters register with unique ids, extensions, and encoders', () => {
   const ids = exporterRegistry.items.map((exporter) => exporter.id);
-  assert.deepEqual([...ids].sort(), ['jpeg', 'pdf', 'png', 'psd', 'tiff', 'webp']);
+  assert.deepEqual([...ids].sort(), ['jpeg', 'pdf', 'png', 'psd', 'psd-layered', 'tiff', 'webp']);
   assert.equal(new Set(ids).size, ids.length);
   for (const exporter of exporterRegistry.items) {
     assert.equal(typeof exporter.encode, 'function');
@@ -17,6 +17,7 @@ test('exporters register with unique ids, extensions, and encoders', () => {
   assert.equal(exporterRegistry.get('psd').extension, 'psd');
   assert.equal(exporterRegistry.get('pdf').extension, 'pdf');
   assert.equal(exporterRegistry.get('tiff').extension, 'tif');
+  assert.equal(exporterRegistry.get('psd-layered').scale, false);
   assert.equal(exporterRegistry.get('missing'), null);
 });
 

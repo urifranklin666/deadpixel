@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.20.0
+
+### Added
+
+- Layered PSD import: layer names, offsets, visibility, opacity, blend modes, clipping, layer masks, and groups open as editable DEADPIXEL layers instead of one flattened bitmap.
+- Layered PSD export (`FILE ▸ EXPORT ▸ Export Layered PSD…`): the document tree is written with raster/text layers, groups, masks, clipping, blend, opacity, and visibility. Adjustment layers must be flattened first; text is rasterized. No crop or scale is offered.
+- PSD files whose layers carry effects, vector masks, or adjustment payloads fall back to the validated flattened composite rather than showing a visually different document. The toast says which path was taken.
+
+### Internal
+
+- The PSD reader keeps the flattened parser as the fallback and adds a descriptor pass over layer records and channel data. Unit fixtures cover offsets, masks, hidden layers, groups, clipping, and unsupported payloads; browser coverage opens layered and fallback files.
+
 ## 2.19.0
 
 ### Added

@@ -653,12 +653,15 @@ class App {
           const layer = new Layer(D.width, D.height, imported.name.slice(0, 24));
           const scale = Math.min(1, D.width / imported.width, D.height / imported.height);
           const w = imported.width * scale, h = imported.height * scale;
-          layer.ctx.drawImage(imported.layers[0].canvas, (D.width - w) / 2, (D.height - h) / 2, w, h);
+          layer.ctx.drawImage(imported.flattenedCanvas(), (D.width - w) / 2, (D.height - h) / 2, w, h);
           D.addLayer(layer);
           this.toast(label + ' IMPORTED AS LAYER (FLATTENED)');
         } else {
           this.attachDoc(imported);
-          this.toast(label + ' OPENED (FLATTENED) · ' + imported.width + '×' + imported.height);
+          const summary = label === 'PSD' && imported._psdLayered
+            ? label + ' OPENED · ' + imported.flatLayers.length + ' LAYERS'
+            : label + ' OPENED (FLATTENED)';
+          this.toast(summary + ' · ' + imported.width + '×' + imported.height);
         }
         return;
       }

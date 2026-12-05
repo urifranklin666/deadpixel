@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { makeRawPsd } from '../fixtures/psd.mjs';
+import { makeRawPsd, makeLayeredPsd } from '../fixtures/psd.mjs';
 import { makeTiff } from '../fixtures/tiff.mjs';
 import { parseTiff } from '../../site/js/tiff.js';
+import { parsePsdLayers } from '../../site/js/psd.js';
 import { test, expect } from 'playwright/test';
 
 test.beforeEach(async ({ page }) => {
@@ -1405,6 +1406,166 @@ test('a flattened PSD opens with its pixels and dimensions intact', async ({ pag
   expect(pixel).toEqual([255, 0, 0, 255]);
 });
 
+test('a layered PSD opens as editable raster layers', async ({ page }) => {
+  const solid = (length, r, g, b, a = 255) => ({
+    0: Uint8Array.from({ length }, () => r),
+    1: Uint8Array.from({ length }, () => g),
+    2: Uint8Array.from({ length }, () => b),
+    '-1': Uint8Array.from({ length }, () => a),
+  });
+  const psd = makeLayeredPsd({
+    width: 4, height: 4,
+    layers: [
+      { name: 'RED', channels: solid(16, 255, 0, 0) },
+      { name: 'BLUE', left: 1, top: 1, right: 3, bottom: 3, channels: solid(4, 0, 0, 255) },
+      { name: 'HIDDEN', flags: 2, channels: solid(16, 0, 255, 0) },
+    ],
+  });
+  const base64 = Buffer.from(psd).toString('base64');
+  const result = await page.evaluate(async (encoded) => {
+    const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+    await window.deadpixel.openFile(new File([bytes], 'layered.psd'), false);
+    const doc = window.deadpixel.doc;
+    doc.compose();
+    const pixel = (x, y) => Array.from(doc._compoCtx.getImageData(x, y, 1, 1).data);
+    return {
+      layered: doc._psdLayered === true,
+      names: doc.layers.map((layer) => layer.name),
+      visible: doc.layers.map((layer) => layer.visible),
+      red: pixel(0, 0),
+      blue: pixel(1, 1),
+      hidden: pixel(3, 3),
+    };
+  }, base64);
+  expect(result.layered).toBe(true);
+  expect(result.names).toEqual(['RED', 'BLUE', 'HIDDEN']);
+  expect(result.visible).toEqual([true, true, false]);
+  expect(result.red).toEqual([255, 0, 0, 255]);
+  expect(result.blue).toEqual([0, 0, 255, 255]);
+  expect(result.hidden).toEqual([255, 0, 0, 255]);
+});
+
+test('a layered PSD imports groups and falls back to the composite for effects', async ({ page }) => {
+  const solid = (length, r, g, b) => ({
+    0: Uint8Array.from({ length }, () => r),
+    1: Uint8Array.from({ length }, () => g),
+    2: Uint8Array.from({ length }, () => b),
+    '-1': Uint8Array.from({ length }, () => 255),
+  });
+  const grouped = makeLayeredPsd({
+    width: 2, height: 2,
+    layers: [
+      { name: 'BASE', channels: solid(4, 1, 2, 3) },
+      { name: 'group end', sectionType: 3, top: 0, left: 0, bottom: 0, right: 0 },
+      { name: 'CHILD', channels: solid(4, 4, 5, 6) },
+      { name: 'SET', sectionType: 1, top: 0, left: 0, bottom: 0, right: 0 },
+    ],
+  });
+  const flat = makeLayeredPsd({
+    width: 2, height: 2,
+    layers: [{ name: 'FX', channels: solid(4, 9, 9, 9), extraKeys: [{ key: 'lfx2', data: [0, 0, 0, 0] }] }],
+    composite: {
+      planes: [
+        Uint8Array.of(7, 7, 7, 7), Uint8Array.of(8, 8, 8, 8),
+        Uint8Array.of(9, 9, 9, 9), Uint8Array.of(255, 255, 255, 255),
+      ],
+    },
+  });
+  const grouped64 = Buffer.from(grouped).toString('base64');
+  const flat64 = Buffer.from(flat).toString('base64');
+  const result = await page.evaluate(async ({ grouped, flat }) => {
+    const decode = (encoded) => Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+    await window.deadpixel.openFile(new File([decode(grouped)], 'grouped.psd'), false);
+    const first = window.deadpixel.doc;
+    const group = first.layers.find((layer) => layer.type === 'group');
+    const groupedState = {
+      layered: first._psdLayered === true,
+      group: group?.name,
+      children: group?.children.map((layer) => layer.name),
+    };
+    await window.deadpixel.openFile(new File([decode(flat)], 'flat.psd'), false);
+    const second = window.deadpixel.doc;
+    second.compose();
+    return {
+      ...groupedState,
+      fallback: second._psdLayered === false,
+      fallbackName: second.flatLayers[0].name,
+      fallbackPixel: Array.from(second._compoCtx.getImageData(0, 0, 1, 1).data),
+    };
+  }, { grouped: grouped64, flat: flat64 });
+  expect(result.layered).toBe(true);
+  expect(result.group).toBe('SET');
+  expect(result.children).toEqual(['CHILD']);
+  expect(result.fallback).toBe(true);
+  expect(result.fallbackName).toBe('PSD COMPOSITE');
+  expect(result.fallbackPixel).toEqual([7, 8, 9, 255]);
+});
+
+test('layered PSD export round-trips groups, masks, clipping, and visibility', async ({ page }) => {
+  await page.evaluate(async () => {
+    const { Doc } = await import('/js/engine.js');
+    const app = window.deadpixel;
+    app.attachDoc(new Doc(8, 8, { name: 'LAYER OUT', bg: '#ff0000' }));
+    const D = app.doc;
+    const hidden = D.addLayer(null, 'HIDDEN');
+    hidden.ctx.fillStyle = '#00ff00';
+    hidden.ctx.fillRect(0, 0, 8, 8);
+    hidden.revision++;
+    hidden.visible = false;
+    const blue = D.addLayer(null, 'BLUE');
+    blue.ctx.fillStyle = '#0000ff';
+    blue.ctx.fillRect(2, 2, 4, 4);
+    blue.revision++;
+    blue.blend = 'multiply';
+    D.addLayerMask(blue.id, 'reveal-all');
+    D.withMaskSnapshot('Paint mask', blue, (mctx) => {
+      mctx.globalCompositeOperation = 'destination-out';
+      mctx.fillRect(2, 2, 1, 4);
+    });
+    const group = D.groupFromActive();
+    group.name = 'SET';
+    group.blend = 'pass-through';
+    D.changed();
+  });
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.evaluate(() => window.deadpixel.cmd['file.export.psd-layered'].run());
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.psd$/);
+  const bytes = readFileSync(await download.path());
+  const layered = parsePsdLayers(bytes);
+  expect(layered.layers.map((node) => node.name)).toEqual(['Background', 'HIDDEN', 'SET']);
+  expect(layered.layers[1].visible).toBe(false);
+  const group = layered.layers[2];
+  expect(group.kind).toBe('group');
+  expect(group.blend).toBe('pass-through');
+  expect(group.children.map((node) => node.name)).toEqual(['BLUE']);
+  const blue = group.children[0];
+  expect(blue.blend).toBe('multiply');
+  expect(blue.mask).toBeTruthy();
+  expect(blue.mask.enabled).toBe(true);
+  expect(blue.mask.data[2 * 8 + 2]).toBe(0); // erased mask column
+  expect(blue.mask.data[3 * 8 + 3]).toBe(255);
+
+  const roundTrip = await page.evaluate(async (encoded) => {
+    const data = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+    await window.deadpixel.openFile(new File([data], 'roundtrip.psd'), false);
+    const doc = window.deadpixel.doc;
+    doc.compose();
+    return {
+      layered: doc._psdLayered === true,
+      names: doc.layers.map((layer) => layer.name),
+      groupChildren: doc.layers[2].children.map((layer) => layer.name),
+      pixel: Array.from(doc._compoCtx.getImageData(3, 3, 1, 1).data),
+    };
+  }, bytes.toString('base64'));
+  expect(roundTrip.layered).toBe(true);
+  expect(roundTrip.names).toEqual(['Background', 'HIDDEN', 'SET']);
+  expect(roundTrip.groupChildren).toEqual(['BLUE']);
+  expect(roundTrip.pixel).toEqual([0, 0, 0, 255]); // blue × red, masked column
+});
+
 test('PSD export writes a valid 8BPS composite', async ({ page }) => {
   await page.evaluate(() => {
     const app = window.deadpixel;
@@ -1542,7 +1703,7 @@ test('the FILE menu builds its export entries from the exporter registry', async
     document.querySelectorAll('.menu-item[data-command^="file.export."] .mi-label'),
   ).map((node) => node.textContent));
   expect(labels).toEqual(expect.arrayContaining([
-    'Export PNG…', 'Export JPEG…', 'Export WebP…', 'Export PSD…', 'Export PDF…', 'Export TIFF…',
+    'Export PNG…', 'Export JPEG…', 'Export WebP…', 'Export PSD…', 'Export Layered PSD…', 'Export PDF…', 'Export TIFF…',
   ]));
 });
 

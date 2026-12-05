@@ -1,15 +1,11 @@
 {
-  "version": "2.19.0",
-  "build": "7ed19f3",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.19.0",
+  "version": "2.20.0",
+  "build": "1026c44",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.20.0",
   "notes": [
-    "TIFF import: classic little- or big-endian files with 8/16-bit unsigned samples, chunky or planar strips, RGB, grayscale, palette, and alpha. Uncompressed, LZW, DEFLATE, and PackBits strips decode; tiles, CMYK/Lab, floating-point samples, and BigTIFF are rejected with explicit messages.",
-    "TIFF export: a flattened 8-bit RGBA file in one uncompressed strip.",
-    "PDF export: a single-page file with the flattened frame embedded as a JPEG (DCTDecode), including selection crops and 1×/2×/4× scale.",
-    "AVIF import through the existing image importer path.",
-    "Command availability now names the missing precondition — NEEDS A SELECTION, NO LAYER MASK, RASTER LAYER ONLY, and so on — in the command deck, the menus, and shortcut handling.",
-    "History.transaction() groups several edits into one undo step; Crop To Selection now records one entry instead of two.",
-    "The processing, PNG-encode, and ZIP workers share one typed RPC protocol with request ids, progress messages, cancellation, and a main-thread fallback. Signal Rack processing reports per-module progress.",
-    "The native file picker derives its types from the importer registry, so a new importer reaches the desktop picker without a shell edit."
+    "Layered PSD import: layer names, offsets, visibility, opacity, blend modes, clipping, layer masks, and groups open as editable DEADPIXEL layers instead of one flattened bitmap.",
+    "Layered PSD export (FILE ▸ EXPORT ▸ Export Layered PSD…): the document tree is written with raster/text layers, groups, masks, clipping, blend, opacity, and visibility. Adjustment layers must be flattened first; text is rasterized. No crop or scale is offered.",
+    "PSD files whose layers carry effects, vector masks, or adjustment payloads fall back to the validated flattened composite rather than showing a visually different document. The toast says which path was taken.",
+    "The PSD reader keeps the flattened parser as the fallback and adds a descriptor pass over layer records and channel data. Unit fixtures cover offsets, masks, hidden layers, groups, clipping, and unsupported payloads; browser coverage opens layered and fallback files."
   ]
 }

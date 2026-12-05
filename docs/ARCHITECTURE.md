@@ -18,7 +18,7 @@ network bar.
 | `site/js/ui.js` | ~2k | menus, command registry, panels, dialogs, command deck |
 | `site/js/main.js` | ~1.1k | app state, viewport, input, boot, autosave timer, service worker |
 | `site/js/pixelops.js` | ~220 | pure selection math (feather, exact grow/contract) |
-| `site/js/psd.js` | ~200 | flattened PSD reader/writer: RGB/grayscale, 8/16-bit in, 8-bit RGBA out |
+| `site/js/psd.js` | ~700 | PSD reader/writer: flattened composites and layered trees, masks, groups |
 | `site/js/tiff.js` | ~420 | TIFF reader/writer: endian, strips, LZW/DEFLATE/PackBits, RGB/gray/palette, alpha |
 | `site/js/pdf.js` | ~80 | one-page PDF writer with a DCTDecode image XObject |
 | `site/js/*-worker.js` | small | processing, zip, PNG encode workers |

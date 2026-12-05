@@ -10,6 +10,7 @@
 | [0006](0006-share-cache-isolation.md) | accepted | share routes bypass the service worker/edge caches; versioned `sw.js` |
 | [0007](0007-flattened-psd-first.md) | accepted | flattened PSD first; layered PSD is the follow-up |
 | [0008](0008-worker-rpc.md) | accepted | one envelope, progress, cancellation, and fallback for every dedicated worker |
+| [0009](0009-layered-psd-import.md) | accepted | layered PSD import/export with the flattened composite as the fallback |
 
 Proposed ADRs are direction, not shipped behavior. Accepted ADRs describe code
 that exists and tests that enforce it.

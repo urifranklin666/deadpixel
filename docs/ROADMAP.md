@@ -37,7 +37,8 @@ the shell, and the browser suite still passes.
 - [ ] WebGL2 compositor behind a flag; Canvas2D remains the fallback (#26)
 - [ ] Dirty-rect/tile invalidation and a texture cache per layer
 - [x] Flattened PSD import/export (8/16-bit RGB/grayscale in, 8-bit RGBA out)
-- [ ] Layered PSD import/export (#27)
+- [x] Layered PSD import: names, offsets, visibility, opacity, blend, clipping, masks, groups (#27)
+- [x] Layered PSD export: raster/text layers, groups, masks, clipping, blend, opacity, visibility (#27)
 - [x] TIFF/AVIF/SVG import; TIFF and PDF export
 - [ ] 16-bit/float pipeline and ICC color management; CMYK preview (#28)
 - [x] Batch export: selection PNG, layer ZIP, copy merged

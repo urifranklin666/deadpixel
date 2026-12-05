@@ -342,13 +342,16 @@ async function exportDialog(app, format, rect = null) {
     const name = el('input'); name.type = 'text';
     name.value = (D.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'deadpixel') + (rect ? '-selection' : '');
     body.appendChild(row('Filename', name));
-    const scale = el('select');
-    for (const factor of [1, 2, 4]) {
-      const option = el('option', null, factor + '×');
-      option.value = String(factor);
-      scale.appendChild(option);
+    let scale = null;
+    if (exporter.scale !== false) {
+      scale = el('select');
+      for (const factor of [1, 2, 4]) {
+        const option = el('option', null, factor + '×');
+        option.value = String(factor);
+        scale.appendChild(option);
+      }
+      body.appendChild(row('Scale', scale));
     }
-    body.appendChild(row('Scale', scale));
     let q = null;
     if (exporter.quality) {
       q = el('input'); q.type = 'range'; q.min = 10; q.max = 100; q.value = 92; q.className = 'grow';
@@ -364,12 +367,16 @@ async function exportDialog(app, format, rect = null) {
     return { name, q, scale };
   }, [
     { label: 'Cancel' },
-    { label: 'Export', primary: true, value: (c) => ({ name: c.name.value || 'deadpixel', q: c.q ? parseInt(c.q.value) / 100 : .92, scale: parseInt(c.scale.value, 10) }) },
+    { label: 'Export', primary: true, value: (c) => ({ name: c.name.value || 'deadpixel', q: c.q ? parseInt(c.q.value) / 100 : .92, scale: c.scale ? parseInt(c.scale.value, 10) : 1 }) },
   ]);
   if (res) {
-    const blob = await exporter.encode(D, { quality: res.q, rect, scale: res.scale });
-    downloadBlob(blob, res.name + '.' + exporter.extension);
-    toast('EXPORTED ' + res.name + '.' + exporter.extension);
+    try {
+      const blob = await exporter.encode(D, { quality: res.q, rect, scale: res.scale });
+      downloadBlob(blob, res.name + '.' + exporter.extension);
+      toast('EXPORTED ' + res.name + '.' + exporter.extension);
+    } catch (error) {
+      toast(error?.message || 'EXPORT FAILED', true);
+    }
   }
 }
 

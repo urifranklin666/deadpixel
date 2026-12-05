@@ -94,6 +94,10 @@ test('orientation 3, 6, and 8 transform the raster and swap dimensions', () => {
   const flipped = parseTiff(makeTiff({ width: 2, height: 1, planes, compression: 1, orientation: 3 }));
   assert.deepEqual([flipped.width, flipped.height], [2, 1]);
   assert.deepEqual([...flipped.data], [20, 40, 60, 255, 10, 30, 50, 255]);
+
+  const counter = parseTiff(makeTiff({ width: 2, height: 1, planes, compression: 1, orientation: 8 }));
+  assert.deepEqual([counter.width, counter.height], [1, 2]);
+  assert.deepEqual([...counter.data], [20, 40, 60, 255, 10, 30, 50, 255]);
 });
 
 test('encoded TIFF round-trips through the parser', () => {

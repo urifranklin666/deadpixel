@@ -5,7 +5,7 @@
 
 import { Doc, Layer, TextLayer, GroupLayer, AdjustLayer, makeCanvas } from './engine.js';
 import { flattenLayers, MAX_TREE_DEPTH } from './layer-tree.js';
-import { parsePsd, encodePsd } from './psd.js';
+import { parsePsd, parsePsdLayers, encodePsd, encodeLayeredPsd } from './psd.js';
 import { parseTiff, encodeTiff } from './tiff.js';
 import { encodePdf } from './pdf.js';
 import { exporterRegistry, importerRegistry } from './formats.js';
@@ -412,6 +412,9 @@ export async function openDpx(arrayBuffer) {
 
 /* ---- export ---- */
 export function exportDoc(doc, format = 'png', quality = .92, rect = null, scale = 1) {
+  if (format === 'psd-layered') {
+    return Promise.resolve(new Blob([encodeLayeredPsd(doc)], { type: 'image/vnd.adobe.photoshop' }));
+  }
   const factor = [1, 2, 4].includes(scale) ? scale : 1;
   const bg = format === 'jpeg' || format === 'pdf' ? '#ffffff' : null;
   const full = doc.flattenedCanvas(bg);
@@ -520,6 +523,9 @@ export function docFromImage(img, name) {
 }
 
 export function docFromPsd(buffer, name = 'IMPORTED') {
+  let layered = null;
+  try { layered = parsePsdLayers(buffer); } catch (_) { layered = null; }
+  if (layered?.layers?.length) return docFromPsdLayers(layered, name);
   const parsed = parsePsd(buffer);
   const doc = new Doc(parsed.width, parsed.height, { name, bg: 'transparent' });
   const layer = doc.layers[0];
@@ -528,6 +534,64 @@ export function docFromPsd(buffer, name = 'IMPORTED') {
   layer.ctx.putImageData(image, 0, 0);
   layer.name = 'PSD COMPOSITE';
   doc.dirty = false;
+  doc._psdLayered = false;
+  return doc;
+}
+
+function psdMaskCanvas(doc, mask) {
+  const canvas = makeCanvas(doc.width, doc.height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const image = ctx.createImageData(mask.width, mask.height);
+  for (let pixel = 0; pixel < mask.data.length; pixel++) {
+    const at = pixel * 4;
+    image.data[at] = 255;
+    image.data[at + 1] = 255;
+    image.data[at + 2] = 255;
+    image.data[at + 3] = mask.data[pixel];
+  }
+  ctx.putImageData(image, mask.left, mask.top);
+  return canvas;
+}
+
+function docFromPsdLayers(layered, name) {
+  const doc = new Doc(layered.width, layered.height, { name, bg: 'transparent' });
+  const build = (node) => {
+    if (node.kind === 'group') {
+      const group = new GroupLayer(node.name);
+      group.visible = node.visible;
+      group.opacity = node.opacity;
+      group.blend = node.blend;
+      group.clipped = node.clipped;
+      if (node.mask) {
+        group.mask = psdMaskCanvas(doc, node.mask);
+        group.maskEnabled = node.mask.enabled;
+        group.maskRevision = 1;
+      }
+      group.children = node.children.map(build);
+      return group;
+    }
+    const layer = new Layer(doc.width, doc.height, node.name);
+    if (node.image) {
+      const image = layer.ctx.createImageData(node.image.width, node.image.height);
+      image.data.set(node.image.data);
+      layer.ctx.putImageData(image, node.image.left, node.image.top);
+    }
+    layer.visible = node.visible;
+    layer.opacity = node.opacity;
+    layer.blend = node.blend;
+    layer.clipped = node.clipped;
+    if (node.mask) {
+      layer.mask = psdMaskCanvas(doc, node.mask);
+      layer.maskEnabled = node.mask.enabled;
+      layer.maskRevision = 1;
+    }
+    return layer;
+  };
+  doc.layers = layered.layers.map(build);
+  if (!doc.layers.length) doc.layers.push(new Layer(layered.width, layered.height, 'Background'));
+  doc.setActiveId(doc.flatLayers.at(-1)?.id);
+  doc.dirty = false;
+  doc._psdLayered = true;
   return doc;
 }
 
@@ -728,6 +792,12 @@ exporterRegistry.register({
   extension: 'psd', mime: 'image/vnd.adobe.photoshop', quality: false,
   note: 'flattened 8-bit RGBA composite',
   encode: (doc, { quality, rect, scale }) => exportDoc(doc, 'psd', quality, rect, scale),
+});
+exporterRegistry.register({
+  id: 'psd-layered', name: 'PSD LAYERS', commandLabel: 'Export Layered PSD',
+  extension: 'psd', mime: 'image/vnd.adobe.photoshop', quality: false, scale: false,
+  note: 'editable raster layers · groups, masks, clipping, blend · flatten adjustments first',
+  encode: (doc) => exportDoc(doc, 'psd-layered'),
 });
 exporterRegistry.register({
   id: 'pdf', name: 'PDF', commandLabel: 'Export PDF',
