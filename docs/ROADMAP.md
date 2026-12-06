@@ -45,7 +45,8 @@ the shell, and the browser suite still passes.
 - [x] TIFF/AVIF/SVG import; TIFF and PDF export
 - [ ] 16-bit/float pipeline and ICC color management; CMYK preview (#28)
 - [x] Batch export: selection PNG, layer ZIP, copy merged
-- [ ] Recorded actions
+- [x] Recorded filter rituals saved locally and exposed in the command deck
+- [ ] Command-level recorded actions beyond filter chains
 - [x] Performance budgets enforced in CI
 
 Exit: 4K/8-layer cached composite under 16 ms, full under 100 ms, and a PSD

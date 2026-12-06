@@ -23,6 +23,7 @@ network bar.
 | `site/js/tiff.js` | ~420 | TIFF reader/writer: endian, strips, LZW/DEFLATE/PackBits, RGB/gray/palette, alpha |
 | `site/js/pdf.js` | ~80 | one-page PDF writer with a DCTDecode image XObject |
 | `site/js/*-worker.js` | small | processing, zip, PNG encode workers |
+| `site/js/actions.js` | ~70 | local filter-ritual storage: validation, caps, quota-safe reads/writes |
 | `site/js/worker-rpc.js` | ~260 | typed worker requests, progress, cancellation, main-thread fallback |
 
 | `site/js/share.js` | ~90 | AES-GCM share payloads, upload, link parsing |

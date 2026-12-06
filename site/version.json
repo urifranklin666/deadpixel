@@ -1,12 +1,11 @@
 {
-  "version": "2.21.0",
-  "build": "88800ac",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.21.0",
+  "version": "2.22.0",
+  "build": "6e969c1",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.22.0",
   "notes": [
-    "Optional WebGL2 compositor for flat raster/text documents, layer masks, clipping, and pass-through groups. Every blend mode in BLEND_MODES renders in one shader, layers cache as revision-keyed textures, and the result is copied into the existing 2D frame so readback, navigator, export, and tests are unchanged.",
-    "VIEW ▸ Toggle GPU Compositor (also in the command deck) persists the choice in deadpixel.gpu; ?gpu=1 and ?gpu=0 override it per session. The path is off by default.",
-    "GPU parity coverage compares all blend modes against Canvas2D, and the toggle/session behavior is covered in the browser suite.",
-    "Documents with isolated groups (masks, opacity, non-pass-through blend), adjustment layers, or Signal Rack effects stay on Canvas2D; context loss and unsupported documents fall back automatically.",
-    "On a hardware-accelerated GTX 1660, 1080p/8 flat layers measured ~9 ms warm versus ~16 ms Canvas2D; 4K measured ~39 ms warm versus ~110 ms. Software WebGL (SwiftShader) is slower, which is why the flag is opt-in."
+    "Saved filter rituals appear in the command deck under ACTION. Running one appends its filter chain to the document Signal Rack as a single undo step.",
+    "site/js/actions.js owns the ritual store: malformed records are dropped, duplicates are replaced, private-mode or quota failures are ignored, and the list is capped.",
+    "The command deck rebuilds its catalog each time it opens, so newly saved or deleted rituals appear without reloading.",
+    "The Signal panel reads and writes the same validated ritual store."
   ]
 }

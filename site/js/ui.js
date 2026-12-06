@@ -10,6 +10,7 @@ import { APP_VERSION, BUILD_ID, INSTALLER_URL, RELEASE_URL, UPDATE_ENDPOINT } fr
 import { createRegistry } from './registry.js';
 import { exporterRegistry } from './formats.js';
 import { GLCompositor } from './gl-compositor.js';
+import { listActions, saveActions, removeAction } from './actions.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 export { APP_VERSION } from './version.js';
@@ -754,6 +755,24 @@ function applySignalPreset(app, action, layer = false) {
   toast('PRESET PATCHED IN: ' + action.name);
 }
 
+/* Apply a saved filter ritual to the document rack. */
+function applyRitual(app, action) {
+  const D = app.doc;
+  if (!D || !action?.steps?.length) return;
+  const next = [...(D.effects || []), ...action.steps.map((step, index) => ({
+    id: 'fx_' + Date.now().toString(36) + '_' + index,
+    filter: step.filter,
+    params: { ...defaultParams(step.filter), ...(step.params || {}) },
+    enabled: step.enabled !== false,
+    locked: !!step.locked,
+    paramLocks: step.paramLocks || {},
+    mix: step.mix == null ? 1 : step.mix,
+  }))];
+  D.replaceEffects(next, 'Ritual: ' + action.name, D.signalSeed);
+  app.requestRender();
+  toast('RITUAL PATCHED IN: ' + action.name);
+}
+
 /* ============================ commands ============================ */
 export function buildCommands(app) {
   const D = () => app.doc;
@@ -1155,10 +1174,20 @@ export function buildPalette(app) {
         run: () => app.setTool(tool.id),
       });
     }
+    for (const action of listActions()) {
+      out.push({
+        id: 'ritual.' + action.id,
+        label: action.name,
+        group: 'ACTION',
+        key: '',
+        run: () => applyRitual(app, action),
+        requiresDoc: true,
+      });
+    }
     return out;
   };
 
-  const all = catalog();
+  let all = catalog();
   let items = [];
   let selected = 0;
   let rows = [];
@@ -1241,6 +1270,7 @@ export function buildPalette(app) {
   const open = () => {
     root.hidden = false;
     input.value = '';
+    all = catalog();
     refresh();
     requestAnimationFrame(() => input.focus());
   };
@@ -1909,8 +1939,6 @@ function buildActionsPanel(app, host) {
   body.append(scopeSel, activeHead, rackTools, activeList, presetHead, list, btns, note);
   host.appendChild(p);
 
-  const userActions = () => JSON.parse(localStorage.getItem('deadpixel.actions') || '[]');
-  const saveUserActions = (a) => localStorage.setItem('deadpixel.actions', JSON.stringify(a));
   const clone = (v) => JSON.parse(JSON.stringify(v));
   const snapshots = { a: null, b: null };
   let showing = null;
@@ -2040,9 +2068,9 @@ function buildActionsPanel(app, host) {
       const input = el('input'); input.type = 'text'; input.value = 'MY DAMAGE'; bodyEl.appendChild(row('Name', input)); return { input };
     }, [{ label: 'Cancel' }, { label: 'Save', primary: true, value: c => c.input.value.trim() || 'MY DAMAGE' }]);
     if (!name) return;
-    const actions = userActions();
+    const actions = listActions();
     actions.push({ id: 'rack_' + Date.now(), name: name.toUpperCase(), seed: T.signalSeed >>> 0, steps: clone(T.effects).map(x => ({ filter: x.filter, params: x.params, enabled: x.enabled, locked: x.locked, paramLocks: x.paramLocks, mix: x.mix })) });
-    saveUserActions(actions); refresh(); toast('RECIPE ARCHIVED: ' + name.toUpperCase());
+    saveActions(actions); refresh(); toast('RECIPE ARCHIVED: ' + name.toUpperCase());
   });
   shareBtn.addEventListener('click', async () => {
     const T = target(); if (!T?.effects.length) return;
@@ -2181,7 +2209,7 @@ function buildActionsPanel(app, host) {
       if (deletable) {
         const d = el('button', 'a-del', '✕');
         d.addEventListener('click', () => {
-          saveUserActions(userActions().filter(a => a.id !== action.id));
+          removeAction(action.id);
           refresh();
         });
         r.appendChild(d);
@@ -2202,7 +2230,7 @@ function buildActionsPanel(app, host) {
       r._drawPreview = drawPreview;
     };
     BUILTIN_ACTIONS.forEach(a => render(a, false));
-    userActions().forEach(a => render(a, true));
+    listActions().forEach(a => render(a, true));
   };
   refresh();
   app.refreshActions = () => {
@@ -2235,9 +2263,9 @@ function buildActionsPanel(app, host) {
         { label: 'Save', primary: true, value: (c) => c.name.value || 'MY RITUAL' },
       ]);
       if (res) {
-        const a = userActions();
+        const a = listActions();
         a.push({ id: 'u' + Date.now(), name: res.toUpperCase(), steps });
-        saveUserActions(a);
+        saveActions(a);
         refresh();
         toast('RITUAL SAVED');
       }

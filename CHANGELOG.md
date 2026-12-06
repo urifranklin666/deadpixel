@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.22.0
+
+### Added
+
+- Saved filter rituals appear in the command deck under `ACTION`. Running one appends its filter chain to the document Signal Rack as a single undo step.
+- `site/js/actions.js` owns the ritual store: malformed records are dropped, duplicates are replaced, private-mode or quota failures are ignored, and the list is capped.
+
+### Changed
+
+- The command deck rebuilds its catalog each time it opens, so newly saved or deleted rituals appear without reloading.
+- The Signal panel reads and writes the same validated ritual store.
+
 ## 2.21.0
 
 ### Added

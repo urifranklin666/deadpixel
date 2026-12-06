@@ -1803,6 +1803,21 @@ test('the command deck marks document-only commands before a document exists', a
   await page.keyboard.press('Escape');
 });
 
+test('saved rituals appear in the command deck and patch the document rack', async ({ page }) => {
+  await page.evaluate(() => {
+    window.deadpixel.newDoc(8, 8, { name: 'RITUAL', bg: '#050505' });
+    localStorage.setItem('deadpixel.actions', JSON.stringify([
+      { id: 'r1', name: 'INVERT RITUAL', steps: [{ filter: 'invert', params: {} }] },
+      { id: 'bad', name: '', steps: [] },
+    ]));
+  });
+  await page.keyboard.press('Control+k');
+  await page.locator('#palette-input').fill('INVERT RITUAL');
+  await expect(page.locator('.palette-item').first()).toContainText('ACTION');
+  await page.locator('.palette-item').first().click();
+  await expect.poll(() => page.evaluate(() => window.deadpixel.doc.effects.map((effect) => effect.filter))).toEqual(['invert']);
+});
+
 test('the deck disables undo until history exists', async ({ page }) => {
   await page.evaluate(() => window.deadpixel.newDoc(16, 16, { name: 'HISTORY', bg: '#050505' }));
   await page.keyboard.press('Control+k');
