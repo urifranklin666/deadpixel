@@ -608,6 +608,7 @@ export class Doc extends EventTarget {
   get _compoCtx() { return this._compositor.context; }
   get _compoEffectsApplied() { return this._compositor.complete; }
   get _compoPending() { return this._compositor.pending; }
+  get _compoPartial() { return this._compositor.partial; }
 
   setEffectBypass(owner, bypass) { this._compositor.setBypass(owner, bypass); }
   compose() { return this._compositor.compose(); }

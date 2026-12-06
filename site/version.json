@@ -1,9 +1,10 @@
 {
-  "version": "2.35.1",
-  "build": "4b4da05",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.35.1",
+  "version": "2.36.0",
+  "build": "b3d2ebf",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.36.0",
   "notes": [
-    "compose() no longer discards the dirty rectangle while resetting the frame. Brush and mask strokes now actually take the scissored GPU path instead of silently doing a full compose.",
-    "4K/9-layer dirty-rect composition now measures ~4–5 ms on the GTX 1660, versus ~297 ms for the initial full compose. This meets the 16 ms cached-edit target; full compose is still above the 100 ms target."
+    "Canvas2D dirty-rect composition for flat documents. When no groups, masks, clipping, adjustment layers, or Signal Rack effects are present, compose() clears and redraws only the reported dirty rectangle instead of the whole canvas.",
+    "This makes brush edits fast on systems without a GPU and covers the Canvas2D fallback path.",
+    "4K/9-layer Canvas2D partial compose measured ~6 ms versus ~136 ms for a full Canvas2D compose. The GPU path remains unchanged."
   ]
 }

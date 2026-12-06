@@ -74,6 +74,8 @@ export class Compositor {
   #gpuMode = null;
   #gpuFailed = false;
   #dirty = null;
+  #hasFrame = false;
+  #lastPartial = false;
 
   constructor(doc) {
     this.doc = doc;
@@ -83,6 +85,7 @@ export class Compositor {
     const { width, height } = this.doc;
     if (!this.#frame || this.#frame.width !== width || this.#frame.height !== height) {
       this.#frame = makeCanvas(width, height);
+      this.#hasFrame = false;
     }
     return this.#frame;
   }
@@ -90,6 +93,7 @@ export class Compositor {
   get context() { return this.canvas.getContext('2d', { willReadFrequently: true }); }
   get complete() { return this.#frameComplete; }
   get pending() { return this.#jobs.values().next().value ?? null; }
+  get partial() { return this.#lastPartial; }
   get gpuActive() { return !!this.#gpu && !this.#gpuFailed && this.#gpuAllowed(); }
 
   setGPU(value) {
@@ -165,6 +169,7 @@ export class Compositor {
 
   compose(preview = false, onReady = null) {
     const mode = preview ? 'preview' : 'full';
+    this.#lastPartial = false;
     if (this.#frameMode === mode || (preview && this.#frameMode === 'full' && !this.#bypassed.size)) {
       return this.canvas;
     }
@@ -175,6 +180,26 @@ export class Compositor {
     }
     if (this.#composeGPU()) {
       this.#dirty = null;
+      this.#hasFrame = true;
+      this.#lastPartial = !!this.#gpu?.lastPartial;
+      this.#frameMode = mode;
+      this.#frameComplete = true;
+      return this.canvas;
+    }
+    const dirtyRect = this.#dirty ? normalizeRect(this.#dirty.rect, this.doc.width, this.doc.height) : null;
+    if (dirtyRect && this.#hasFrame && this.#canvasPartialEligible()
+      && !(dirtyRect.w >= this.doc.width && dirtyRect.h >= this.doc.height)) {
+      this.#dirty = null;
+      const ctx = this.context;
+      const options = { preview, onReady };
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(dirtyRect.x, dirtyRect.y, dirtyRect.w, dirtyRect.h);
+      ctx.clip();
+      ctx.clearRect(dirtyRect.x, dirtyRect.y, dirtyRect.w, dirtyRect.h);
+      this.#render(this.doc.layers, ctx, options);
+      ctx.restore();
+      this.#lastPartial = true;
       this.#frameMode = mode;
       this.#frameComplete = true;
       return this.canvas;
@@ -189,9 +214,17 @@ export class Compositor {
       ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
       ctx.drawImage(frame.canvas, 0, 0);
     }
+    this.#hasFrame = true;
     this.#frameMode = mode;
     this.#frameComplete = frame.complete;
     return this.canvas;
+  }
+
+  #canvasPartialEligible() {
+    if ((this.doc.effects || []).length) return false;
+    return (this.doc.layers || []).every((layer) =>
+      layer.type !== 'group' && layer.type !== 'adjust' &&
+      !layer.mask && !layer.clipped && !(layer.effects || []).length);
   }
 
   mergePair(list, index, replacement) {

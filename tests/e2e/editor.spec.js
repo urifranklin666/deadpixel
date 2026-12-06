@@ -1975,6 +1975,52 @@ test('a brush stroke uses dirty-rect GPU composition', async ({ page }) => {
   expect(result.history).toContain('Brush stroke');
 });
 
+test('Canvas2D dirty-rect composition matches a full render', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { Doc } = await import('/js/engine.js');
+    const app = window.deadpixel;
+    const D = new Doc(128, 128, { name: 'CANVAS DIRTY', bg: '#102030' });
+    app.attachDoc(D);
+    D.setGPU(false);
+    D.compose();
+    const base = D.activeLayer;
+    base.ctx.fillStyle = '#205060';
+    base.ctx.fillRect(0, 0, 128, 128);
+    base.revision++;
+    const ink = D.addLayer(null, 'INK');
+    ink.ctx.fillStyle = '#00ff00';
+    ink.ctx.fillRect(10, 10, 40, 40);
+    ink.blend = 'multiply';
+    ink.revision++;
+    D.changed();
+    D.compose();
+    const rect = { x: 20, y: 20, w: 8, h: 6 };
+    ink.ctx.fillStyle = '#ff0000';
+    ink.ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    ink.revision++;
+    D.changed(false, { layer: ink, rect });
+    D.compose();
+    const partial = D._compoPartial;
+    const gpuActive = D.gpuActive;
+    const partialPixels = Array.from(D._compoCtx.getImageData(0, 0, 128, 128).data);
+    D.changed(true);
+    D.compose();
+    const fullPixels = Array.from(D._compoCtx.getImageData(0, 0, 128, 128).data);
+    let max = 0;
+    let diff = 0;
+    for (let index = 0; index < partialPixels.length; index++) {
+      const delta = Math.abs(partialPixels[index] - fullPixels[index]);
+      if (delta) diff++;
+      if (delta > max) max = delta;
+    }
+    return { partial, gpuActive, max, diff, total: partialPixels.length };
+  });
+  expect(result.partial).toBe(true);
+  expect(result.gpuActive).toBe(false);
+  expect(result.max).toBe(0);
+  expect(result.diff).toBe(0);
+});
+
 test('the GPU command toggles the compositor and persists the choice', async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { Doc } = await import('/js/engine.js');

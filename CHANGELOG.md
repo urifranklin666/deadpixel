@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.36.0
+
+### Added
+
+- Canvas2D dirty-rect composition for flat documents. When no groups, masks, clipping, adjustment layers, or Signal Rack effects are present, `compose()` clears and redraws only the reported dirty rectangle instead of the whole canvas.
+- This makes brush edits fast on systems without a GPU and covers the Canvas2D fallback path.
+
+### Measured
+
+- 4K/9-layer Canvas2D partial compose measured ~6 ms versus ~136 ms for a full Canvas2D compose. The GPU path remains unchanged.
+
 ## 2.35.1
 
 ### Fixed

@@ -38,8 +38,8 @@ the shell, and the browser suite still passes.
 - [x] Pass-through, isolated, masked, and semi-transparent group framebuffers in the GPU path (#26)
 - [x] GPU sampling for all built-in adjustment filters (#26)
 - [x] Per-layer texture cache keyed by revision
-- [x] Dirty-rect composition for GPU brush and mask strokes
-- [x] 4K dirty-rect edits under 16 ms
+- [x] Dirty-rect composition for GPU and Canvas2D brush edits
+- [x] 4K dirty-rect edits under 16 ms on both paths
 - [ ] Tiled invalidation beyond a single dirty rectangle; full 4K/8-layer compose under 100 ms
 - [x] Flattened PSD import/export (8/16-bit RGB/grayscale in, 8-bit RGBA out)
 - [x] Layered PSD import: names, offsets, visibility, opacity, blend, clipping, masks, groups (#27)
