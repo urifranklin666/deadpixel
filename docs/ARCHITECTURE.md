@@ -16,7 +16,8 @@ network bar.
 | `site/js/brushes.js` | ~530 | brush tips, stroke interpolation, stamps |
 | `site/js/filters.js` | ~790 | filter registry, pixel kernels, signal-rack processing, cancellation |
 | `site/js/io.js` | ~620 | `.dpx` read/write, image import, autosave, recent projects |
-| `site/js/ui.js` | ~2k | menus, command registry, panels, dialogs, command deck |
+| `site/js/ui.js` | ~2.2k | menus, panels, dialogs, command deck, UI services |
+| `site/js/commands.js` | ~320 | command registry, preconditions, menu layout |
 | `site/js/main.js` | ~1.1k | app state, viewport, input, boot, autosave timer, service worker |
 | `site/js/pixelops.js` | ~220 | pure selection math (feather, exact grow/contract) |
 | `site/js/psd.js` | ~760 | PSD reader/writer: flattened and layered trees, masks, groups, PackBits RLE |
@@ -148,5 +149,6 @@ app; each command carries `requiresDoc`, which the command deck uses instead of
 guessing from its id. Export commands and the export dialog read
 `exporterRegistry`; the file picker accept list reads `importerRegistry`.
 
-Built-ins still live in `filters.js`, `tools.js`, and `ui.js`. Splitting those
-files remains #25; exposing a sandboxed plugin API remains #29.
+Built-ins still live in `filters.js`, `tools.js`, and the remainder of `ui.js`.
+Commands and the menu layout are split into `commands.js`; the rest of the file
+split and the sandboxed plugin API remain #25 and #29.

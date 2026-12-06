@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.31.0
+
+### Changed
+
+- Command definitions, precondition helpers, Signal presets, and the menu layout moved from `ui.js` into `site/js/commands.js`. Dialogs arrive through a small UI service object, so adding a command no longer means editing the 2.2k-line shell.
+- The command deck and menus read the same command registry and menu layout as before; behavior and shortcuts are unchanged.
+
+### Internal
+
+- `commands.js` joins the service-worker shell; the full unit and browser suites still pass.
+
 ## 2.30.0
 
 ### Changed

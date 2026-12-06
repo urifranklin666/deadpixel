@@ -18,8 +18,8 @@ the intent and the order.
 - [x] Command deck (Ctrl+K) over commands, filters, adjustments, tools
 - [x] Strict CSP in the local server, Electron, and nginx
 - [x] Cache-busted deploy tree
-- [ ] Split `ui.js`, `tools.js`, and `main.js` into `core/`, `render/`, `io/`,
-      `ui/panels/`, `ui/menus/`
+- [x] Command registry and menu layout split into `site/js/commands.js`
+- [ ] Split the remaining `ui.js`, `tools.js`, and `main.js` into panels, render, and io modules
 - [x] Registry + manifests for filters, tools, actions, and commands (#25)
 - [x] Exporter/importer manifests (#25)
 - [x] `register*` APIs with duplicate-id validation (#25)
