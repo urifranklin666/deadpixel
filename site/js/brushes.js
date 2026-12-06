@@ -322,6 +322,10 @@ export class Stroke {
   }
   commit(label = 'Brush stroke') {
     const { doc, layer } = this;
+    const dirty = this.bounds ? {
+      x: this.bounds.x0, y: this.bounds.y0,
+      w: this.bounds.x1 - this.bounds.x0, h: this.bounds.y1 - this.bounds.y0,
+    } : null;
     doc.withLayerSnapshot(label, layer, () => {
       let src = this.canvas;
       if (doc.selection) {
@@ -334,7 +338,7 @@ export class Stroke {
       layer.ctx.globalCompositeOperation = this.s.erase ? 'destination-out' : 'source-over';
       layer.ctx.drawImage(src, 0, 0);
       layer.ctx.restore();
-    }, { dirty: this.bounds });
+    }, { dirty });
   }
 }
 

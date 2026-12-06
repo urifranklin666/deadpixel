@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.35.1
+
+### Fixed
+
+- `compose()` no longer discards the dirty rectangle while resetting the frame. Brush and mask strokes now actually take the scissored GPU path instead of silently doing a full compose.
+
+### Measured
+
+- 4K/9-layer dirty-rect composition now measures ~4–5 ms on the GTX 1660, versus ~297 ms for the initial full compose. This meets the 16 ms cached-edit target; full compose is still above the 100 ms target.
+
 ## 2.35.0
 
 ### Added

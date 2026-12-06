@@ -21,7 +21,9 @@ function unionRect(a, b) {
 }
 
 function normalizeRect(rect, width, height) {
-  if (!rect) return null;
+  if (!rect ||
+      !Number.isFinite(rect.x) || !Number.isFinite(rect.y) ||
+      !Number.isFinite(rect.w) || !Number.isFinite(rect.h)) return null;
   const x = Math.max(0, Math.floor(rect.x));
   const y = Math.max(0, Math.floor(rect.y));
   const x1 = Math.min(width, Math.ceil(rect.x + rect.w));
@@ -166,7 +168,11 @@ export class Compositor {
     if (this.#frameMode === mode || (preview && this.#frameMode === 'full' && !this.#bypassed.size)) {
       return this.canvas;
     }
-    if (!preview) this.invalidate();
+    if (!preview) {
+      const dirty = this.#dirty;
+      this.invalidate();
+      this.#dirty = dirty;
+    }
     if (this.#composeGPU()) {
       this.#dirty = null;
       this.#frameMode = mode;

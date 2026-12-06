@@ -515,6 +515,10 @@ class MaskStroke extends Stroke {
   commit(label = 'Paint mask') {
     const { doc, layer } = this;
     if (!layer.mask) return;
+    const dirty = this.bounds ? {
+      x: this.bounds.x0, y: this.bounds.y0,
+      w: this.bounds.x1 - this.bounds.x0, h: this.bounds.y1 - this.bounds.y0,
+    } : null;
     doc.withMaskSnapshot(label, layer, (mctx) => {
       let src = this.canvas;
       if (doc.selection) {
@@ -527,7 +531,7 @@ class MaskStroke extends Stroke {
       mctx.globalCompositeOperation = this.s.maskMode === 'hide' ? 'destination-out' : 'source-over';
       mctx.drawImage(src, 0, 0);
       mctx.restore();
-    }, { dirty: this.bounds });
+    }, { dirty });
   }
 }
 
