@@ -27,15 +27,16 @@ WebGPU is deferred until WebGL2 ships and is measured.
 
 ## Implementation status
 
-`site/js/gl-compositor.js` ships steps 1, 2, and 5 for flat raster/text
-documents, layer masks, clipping, and pass-through groups: revision-keyed
-textures, one shader pass per layer with every `BLEND_MODES` mode, and a
-Canvas2D fallback. The path is opt-in through `VIEW ▸ Toggle GPU Compositor`,
-`deadpixel.gpu`, or `?gpu=1`/`?gpu=0`.
+`site/js/gl-compositor.js` ships steps 1, 2, 3, and 5 for raster/text
+documents, layer masks, clipping, and groups up to four levels deep:
+revision-keyed textures, one shader pass per layer with every `BLEND_MODES`
+mode, pooled group framebuffers, and a Canvas2D fallback. Pass-through groups
+render inline; isolated groups render to a pair and blend back with their own
+opacity, mask, clipping, and blend mode. The path is opt-in through
+`VIEW ▸ Toggle GPU Compositor`, `deadpixel.gpu`, or `?gpu=1`/`?gpu=0`.
 
-Isolated groups, adjustment layers, and dirty tiles still use Canvas2D.
-Context loss disables the GPU path for the session and recomposes on the next
-frame.
+Adjustment layers and dirty tiles still use Canvas2D. Context loss disables the
+GPU path for the session and recomposes on the next frame.
 
 ## Consequences
 

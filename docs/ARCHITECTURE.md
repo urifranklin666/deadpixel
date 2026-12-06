@@ -47,12 +47,12 @@ stages. A preview compose runs the rack in a worker at a reduced resolution
 when the document is large; superseded jobs are cancelled by generation.
 Full-resolution work runs synchronously before save/export.
 
-`gl-compositor.js` is an optional WebGL2 path for flat raster/text documents
-with no isolated groups, adjustment layers, or rack effects. Layer masks,
-clipping, and pass-through groups flatten through the same shader. It renders
-one full-screen shader pass per layer into ping-pong framebuffers, caches a
-texture per layer revision, then copies the GPU canvas into the 2D frame. It is
-off by default (`VIEW ▸ Toggle GPU Compositor`, `deadpixel.gpu`, `?gpu=1` or
+`gl-compositor.js` is an optional WebGL2 path for raster/text documents,
+layer masks, clipping, and groups up to four levels deep. Adjustment layers and
+rack effects keep Canvas2D. Pass-through groups render inline; isolated groups
+render into a pooled framebuffer pair and blend back with their own opacity,
+mask, clipping, and blend mode. The GPU canvas is copied into the 2D frame. It
+is off by default (`VIEW ▸ Toggle GPU Compositor`, `deadpixel.gpu`, `?gpu=1` or
 `?gpu=0`); every unsupported document and every context loss stays on Canvas2D.
 
 ## History

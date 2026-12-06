@@ -1,9 +1,10 @@
 {
-  "version": "2.23.0",
-  "build": "c5e9879",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.23.0",
+  "version": "2.24.0",
+  "build": "979bd01",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.24.0",
   "notes": [
-    "PSD export now writes PackBits RLE image data instead of raw pixels. Flattened exports and per-layer channels both compress, so flat or masked areas shrink substantially without changing what Photoshop or the DEADPIXEL reader sees.",
-    "The PSD writer shares the row packer with layered channel export; unit coverage checks the round trip and that a flat-color image is much smaller than its raw payload."
+    "The WebGL2 compositor now renders isolated, masked, semi-transparent, and nested groups up to four levels deep using a pooled framebuffer pair. Pass-through groups still render inline against the parent backdrop.",
+    "Group results blend back with their own opacity, mask, clipping, and blend mode; clipping bases can be raster layers or group results.",
+    "Browser parity coverage adds pass-through versus isolated groups and a masked, semi-transparent, nested group case."
   ]
 }

@@ -36,50 +36,31 @@ export function gpuRequested() {
   return storageFlag() === 'on';
 }
 
-function containsGroup(nodes) {
-  return nodes.some((node) => node.type === 'group' || (node.children && containsGroup(node.children)));
-}
+const MAX_GPU_DEPTH = 4;
 
-/* Flatten the tree for the GPU path. Only pass-through groups with normal
-   opacity and no mask/effects/clipping can be inlined; everything else asks
-   the caller to use Canvas2D. Clipping is allowed only in a flat document
-   because a clipped layer above a group changes the Canvas2D list semantics. */
-export function gpuLayers(doc) {
-  const nodes = doc?.layers || [];
-  const allowClip = !containsGroup(nodes);
-  const out = [];
-  const walk = (list) => {
-    for (const node of list) {
-      if (node.visible === false || node.opacity === 0) continue;
-      if (node.type === 'group') {
-        if (node.blend !== 'pass-through' || node.opacity < 1 || node.mask || node.clipped || (node.effects || []).length) return false;
-        if (!walk(node.children || [])) return false;
-      } else if (node.type === 'raster' || node.type === 'text') {
-        if (node.clipped && !allowClip) return false;
-        out.push(node);
-      } else {
-        return false;
-      }
+function treeSupported(nodes, depth = 0) {
+  if (depth > MAX_GPU_DEPTH) return false;
+  for (const node of nodes) {
+    if (node.visible === false || node.opacity === 0) continue;
+    if (node.type === 'group') {
+      if ((node.effects || []).length) return false;
+      if (node.blend !== 'pass-through' && !(node.blend in BLEND_MODE)) return false;
+      if (!treeSupported(node.children || [], depth + 1)) return false;
+    } else if (node.type === 'raster' || node.type === 'text') {
+      if ((node.effects || []).length) return false;
+      if (node.blend === 'pass-through') return false;
+      if (!(node.blend in BLEND_MODE)) return false;
+    } else {
+      return false;
     }
-    return true;
-  };
-  return walk(nodes) ? out : null;
+  }
+  return true;
 }
 
 export function gpuEligible(doc) {
   if (!doc || !doc.width || !doc.height) return false;
   if ((doc.effects || []).length) return false;
-  const layers = gpuLayers(doc);
-  if (!layers || !layers.length) return false;
-  let visibleBase = false;
-  for (const layer of layers) {
-    if ((layer.effects || []).length) return false;
-    if (layer.blend === 'pass-through') return false;
-    if (!(layer.blend in BLEND_MODE)) return false;
-    if (layer.clipped && !visibleBase) return false;
-    if (!layer.clipped) visibleBase = true;
-  }
-  return true;
+  return treeSupported(doc.layers || [], 0);
 }
 
 export function shouldUseGPU(doc) {
@@ -234,12 +215,14 @@ export class GLCompositor {
       this.textures = new WeakMap();
       this.masks = new WeakMap();
       this.white = null;
+      this.pairs = [];
       this.#releaseTargets();
       this.#initProgram();
     });
     this.textures = new WeakMap();
     this.masks = new WeakMap();
     this.white = null;
+    this.pairs = [];
     this.width = 0;
     this.height = 0;
     this.#initProgram();
@@ -314,24 +297,52 @@ export class GLCompositor {
   #releaseTargets() {
     const gl = this.gl;
     if (!gl) return;
-    if (this.frameA) { gl.deleteTexture(this.frameA.texture); gl.deleteFramebuffer(this.frameA.framebuffer); }
-    if (this.frameB) { gl.deleteTexture(this.frameB.texture); gl.deleteFramebuffer(this.frameB.framebuffer); }
-    this.frameA = this.frameB = null;
+    for (const pair of this.pairs || []) {
+      for (const frame of [pair.frameA, pair.frameB]) {
+        if (!frame) continue;
+        gl.deleteTexture(frame.texture);
+        gl.deleteFramebuffer(frame.framebuffer);
+      }
+    }
+    this.pairs = [];
     this.width = this.height = 0;
   }
 
   #ensureTargets(width, height) {
-    if (this.frameA && this.width === width && this.height === height) return;
+    if (this.pairs.length && this.width === width && this.height === height) return;
     this.#releaseTargets();
-    const gl = this.gl;
-    const a = this.#texture(width, height);
-    const b = this.#texture(width, height);
-    this.frameA = { texture: a, framebuffer: this.#framebuffer(a) };
-    this.frameB = { texture: b, framebuffer: this.#framebuffer(b) };
     this.width = width;
     this.height = height;
     this.canvas.width = width;
     this.canvas.height = height;
+  }
+
+  #acquirePair() {
+    let pair = this.pairs.find((entry) => !entry.busy);
+    if (!pair) {
+      const a = this.#texture(this.width, this.height);
+      const b = this.#texture(this.width, this.height);
+      pair = {
+        frameA: { texture: a, framebuffer: this.#framebuffer(a) },
+        frameB: { texture: b, framebuffer: this.#framebuffer(b) },
+        busy: false,
+      };
+      this.pairs.push(pair);
+    }
+    pair.busy = true;
+    return pair;
+  }
+
+  #releasePair(pair) {
+    if (pair) pair.busy = false;
+  }
+
+  #clearPair(pair) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, pair.frameA.framebuffer);
+    gl.viewport(0, 0, this.width, this.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
   }
 
   #layerTexture(layer) {
@@ -394,6 +405,86 @@ export class GLCompositor {
     return entry.texture;
   }
 
+  #drawPass(state, texture, { mode, opacity, mask = null, clip = null, clipping = false }) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, state.target.framebuffer);
+    gl.viewport(0, 0, this.width, this.height);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, state.backdrop.texture);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, mask || this.#whiteTexture());
+    const clipped = !!(clipping && clip?.texture);
+    const clipMasked = clipped && !!clip.mask;
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, clipped ? clip.texture : this.#whiteTexture());
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, clipMasked ? clip.mask : this.#whiteTexture());
+    gl.uniform1i(this.uniforms.backdrop, 0);
+    gl.uniform1i(this.uniforms.layer, 1);
+    gl.uniform1i(this.uniforms.mask, 2);
+    gl.uniform1i(this.uniforms.clip, 3);
+    gl.uniform1i(this.uniforms.clipMask, 4);
+    gl.uniform1i(this.uniforms.hasMask, mask ? 1 : 0);
+    gl.uniform1i(this.uniforms.hasClip, clipped ? 1 : 0);
+    gl.uniform1i(this.uniforms.hasClipMask, clipMasked ? 1 : 0);
+    gl.uniform1f(this.uniforms.opacity, opacity == null ? 1 : opacity);
+    gl.uniform1i(this.uniforms.mode, BLEND_MODE[mode] ?? 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    const swap = state.backdrop;
+    state.backdrop = state.target;
+    state.target = swap;
+  }
+
+  #renderList(nodes, state, depth) {
+    const visible = nodes.filter((node) => node.visible !== false && (node.opacity == null ? 1 : node.opacity) > 0);
+    const lastClipped = visible.findLastIndex((node) => node.clipped);
+    const retained = [];
+    const dropRetained = () => { for (const pair of retained) this.#releasePair(pair); };
+    let clip = null;
+
+    for (let index = 0; index < visible.length; index++) {
+      const node = visible[index];
+      const laterClipped = index < lastClipped;
+      if (node.type === 'group') {
+        const inline = node.blend === 'pass-through' && (node.opacity == null ? 1 : node.opacity) >= 1
+          && !node.mask && !(node.effects || []).length && !node.clipped && !laterClipped;
+        if (inline) {
+          if (!this.#renderList(node.children || [], state, depth + 1)) { dropRetained(); return false; }
+          continue;
+        }
+        if (depth >= MAX_GPU_DEPTH) { dropRetained(); return false; }
+        const pair = this.#acquirePair();
+        this.#clearPair(pair);
+        const childState = { backdrop: pair.frameA, target: pair.frameB };
+        if (!this.#renderList(node.children || [], childState, depth + 1)) {
+          this.#releasePair(pair);
+          dropRetained();
+          return false;
+        }
+        const texture = childState.backdrop.texture;
+        const mask = node.mask && node.maskEnabled !== false ? this.#maskTexture(node) : null;
+        const mode = node.blend === 'pass-through' ? 'source-over' : node.blend;
+        this.#drawPass(state, texture, { mode, opacity: node.opacity, mask, clip, clipping: node.clipped });
+        if (!node.clipped) {
+          clip = { texture, mask };
+          if (index < lastClipped) retained.push(pair);
+          else this.#releasePair(pair);
+        } else {
+          this.#releasePair(pair);
+        }
+        continue;
+      }
+      const texture = this.#layerTexture(node);
+      const mask = node.mask && node.maskEnabled !== false ? this.#maskTexture(node) : null;
+      this.#drawPass(state, texture, { mode: node.blend, opacity: node.opacity, mask, clip, clipping: node.clipped });
+      if (!node.clipped) clip = { texture, mask };
+    }
+    dropRetained();
+    return true;
+  }
+
   /* Render into this.canvas. Returns false when the document cannot be drawn
      by this path; the caller must then use Canvas2D. */
   render(doc) {
@@ -410,58 +501,24 @@ export class GLCompositor {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
       gl.enableVertexAttribArray(this.position);
       gl.vertexAttribPointer(this.position, 2, gl.FLOAT, false, 0, 0);
-      let backdrop = this.frameA;
-      let target = this.frameB;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, backdrop.framebuffer);
-      gl.viewport(0, 0, width, height);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-
-      const layers = gpuLayers(doc);
-      if (!layers) return false;
-      let clipBase = null;
-      for (const layer of layers) {
-        const texture = this.#layerTexture(layer);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
-        gl.viewport(0, 0, width, height);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, backdrop.texture);
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        const masked = !!(layer.mask && layer.maskEnabled !== false);
-        gl.activeTexture(gl.TEXTURE2);
-        gl.bindTexture(gl.TEXTURE_2D, masked ? this.#maskTexture(layer) : this.#whiteTexture());
-        const clipped = !!(layer.clipped && clipBase);
-        const clipMasked = clipped && !!(clipBase.mask && clipBase.maskEnabled !== false);
-        gl.activeTexture(gl.TEXTURE3);
-        gl.bindTexture(gl.TEXTURE_2D, clipped ? this.#layerTexture(clipBase) : this.#whiteTexture());
-        gl.activeTexture(gl.TEXTURE4);
-        gl.bindTexture(gl.TEXTURE_2D, clipMasked ? this.#maskTexture(clipBase) : this.#whiteTexture());
-        gl.uniform1i(this.uniforms.backdrop, 0);
-        gl.uniform1i(this.uniforms.layer, 1);
-        gl.uniform1i(this.uniforms.mask, 2);
-        gl.uniform1i(this.uniforms.clip, 3);
-        gl.uniform1i(this.uniforms.clipMask, 4);
-        gl.uniform1i(this.uniforms.hasMask, masked ? 1 : 0);
-        gl.uniform1i(this.uniforms.hasClip, clipped ? 1 : 0);
-        gl.uniform1i(this.uniforms.hasClipMask, clipMasked ? 1 : 0);
-        gl.uniform1f(this.uniforms.opacity, layer.opacity);
-        gl.uniform1i(this.uniforms.mode, BLEND_MODE[layer.blend] ?? 0);
-        gl.drawArrays(gl.TRIANGLES, 0, 6);
-        if (!layer.clipped) clipBase = layer;
-        const swap = backdrop;
-        backdrop = target;
-        target = swap;
+      const pair = this.#acquirePair();
+      this.#clearPair(pair);
+      const state = { backdrop: pair.frameA, target: pair.frameB };
+      if (!this.#renderList(doc.layers || [], state, 0)) {
+        this.#releasePair(pair);
+        return false;
       }
-
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, backdrop.framebuffer);
+      const final = state.backdrop;
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, final.framebuffer);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
       gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      this.#releasePair(pair);
       return true;
     } catch (error) {
       console.error('DEADPIXEL GPU compositor fell back to Canvas2D', error);
       this.lost = true;
+      this.#releaseTargets();
       return false;
     }
   }

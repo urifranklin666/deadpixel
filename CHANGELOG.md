@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.24.0
+
+### Added
+
+- The WebGL2 compositor now renders isolated, masked, semi-transparent, and nested groups up to four levels deep using a pooled framebuffer pair. Pass-through groups still render inline against the parent backdrop.
+- Group results blend back with their own opacity, mask, clipping, and blend mode; clipping bases can be raster layers or group results.
+
+### Internal
+
+- Browser parity coverage adds pass-through versus isolated groups and a masked, semi-transparent, nested group case.
+
 ## 2.23.0
 
 ### Changed
@@ -26,7 +37,7 @@
 
 ### Added
 
-- Optional WebGL2 compositor for flat raster/text documents, layer masks, clipping, and pass-through groups. Every blend mode in `BLEND_MODES` renders in one shader, layers cache as revision-keyed textures, and the result is copied into the existing 2D frame so readback, navigator, export, and tests are unchanged.
+- Optional WebGL2 compositor for raster/text documents, layer masks, clipping, and pass-through groups. Every blend mode in `BLEND_MODES` renders in one shader, layers cache as revision-keyed textures, and the result is copied into the existing 2D frame so readback, navigator, export, and tests are unchanged.
 - `VIEW ▸ Toggle GPU Compositor` (also in the command deck) persists the choice in `deadpixel.gpu`; `?gpu=1` and `?gpu=0` override it per session. The path is off by default.
 - GPU parity coverage compares all blend modes against Canvas2D, and the toggle/session behavior is covered in the browser suite.
 

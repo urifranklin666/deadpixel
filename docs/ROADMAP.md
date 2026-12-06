@@ -35,8 +35,8 @@ the shell, and the browser suite still passes.
 ## Phase 2 — Credibility (next)
 
 - [x] WebGL2 compositor for flat raster/text documents behind a flag; Canvas2D remains the fallback (#26)
-- [x] Pass-through group flattening in the GPU path (#26)
-- [ ] Isolated group framebuffers and adjustment sampling in the GPU path (#26)
+- [x] Pass-through, isolated, masked, and semi-transparent group framebuffers in the GPU path (#26)
+- [ ] Adjustment-layer sampling in the GPU path (#26)
 - [x] Per-layer texture cache keyed by revision
 - [ ] Dirty-rect/tile invalidation
 - [x] Flattened PSD import/export (8/16-bit RGB/grayscale in, 8-bit RGBA out)

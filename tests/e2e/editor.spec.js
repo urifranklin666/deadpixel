@@ -1643,7 +1643,7 @@ test('GPU compositor matches Canvas2D for flat blend modes', async ({ page }) =>
   expect(result.diff / result.total).toBeLessThan(0.35);
 });
 
-test('GPU flattens pass-through groups and falls back for isolated groups', async ({ page }) => {
+test('GPU renders pass-through and isolated groups', async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { Doc } = await import('/js/engine.js');
     const app = window.deadpixel;
@@ -1657,15 +1657,81 @@ test('GPU flattens pass-through groups and falls back for isolated groups', asyn
     group.name = 'SET';
     group.blend = 'pass-through';
     D.changed();
+    const pixels = () => Array.from(D._compoCtx.getImageData(0, 0, 64, 64).data);
+    const compare = (a, b) => {
+      let max = 0;
+      let diff = 0;
+      for (let index = 0; index < a.length; index++) {
+        const delta = Math.abs(a[index] - b[index]);
+        if (delta) diff++;
+        if (delta > max) max = delta;
+      }
+      return { max, diff, total: a.length };
+    };
+
     D.setGPU(true);
     D.compose();
     const passThrough = D.gpuActive;
-    const gpu = Array.from(D._compoCtx.getImageData(0, 0, 64, 64).data);
+    const gpuPass = pixels();
+    D.setGPU(false);
+    D.compose();
+    const passCompare = compare(gpuPass, pixels());
+
     group.blend = 'source-over';
     D.changed();
+    D.setGPU(true);
     D.compose();
     const isolated = D.gpuActive;
-    const cpu = Array.from(D._compoCtx.getImageData(0, 0, 64, 64).data);
+    const gpuIsolated = pixels();
+    D.setGPU(false);
+    D.compose();
+    const isolatedCompare = compare(gpuIsolated, pixels());
+    return { passThrough, isolated, passCompare, isolatedCompare };
+  });
+  expect(result.passThrough).toBe(true);
+  expect(result.isolated).toBe(true);
+  expect(result.passCompare.max).toBeLessThanOrEqual(2);
+  expect(result.passCompare.diff / result.passCompare.total).toBeLessThan(0.35);
+  expect(result.isolatedCompare.max).toBeLessThanOrEqual(2);
+  expect(result.isolatedCompare.diff / result.isolatedCompare.total).toBeLessThan(0.35);
+});
+
+test('GPU matches Canvas2D for masked semi-transparent nested groups', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { Doc } = await import('/js/engine.js');
+    const app = window.deadpixel;
+    const D = new Doc(64, 64, { name: 'GPU NEST', bg: '#401010' });
+    app.attachDoc(D);
+    const blue = D.addLayer(null, 'BLUE');
+    blue.ctx.fillStyle = '#0000ff';
+    blue.ctx.fillRect(4, 4, 56, 56);
+    blue.revision++;
+    const outer = D.groupFromActive();
+    outer.name = 'OUTER';
+    outer.opacity = .6;
+    outer.blend = 'multiply';
+    D.addLayerMask(outer.id, 'reveal-all');
+    D.withMaskSnapshot('Mask outer', outer, (mctx) => {
+      mctx.globalCompositeOperation = 'destination-out';
+      mctx.fillRect(32, 0, 32, 64);
+    });
+    const green = D.addLayer(null, 'GREEN');
+    green.ctx.fillStyle = '#00ff00';
+    green.ctx.fillRect(16, 16, 32, 32);
+    green.revision++;
+    const inner = D.groupFromActive();
+    inner.name = 'INNER';
+    inner.opacity = .5;
+    inner.blend = 'screen';
+    D.changed();
+    const pixels = () => Array.from(D._compoCtx.getImageData(0, 0, 64, 64).data);
+    D.setGPU(true);
+    D.compose();
+    const active = D.gpuActive;
+    const gpu = pixels();
+    D.setGPU(false);
+    D.compose();
+    const cpu = pixels();
     let max = 0;
     let diff = 0;
     for (let index = 0; index < gpu.length; index++) {
@@ -1673,10 +1739,9 @@ test('GPU flattens pass-through groups and falls back for isolated groups', asyn
       if (delta) diff++;
       if (delta > max) max = delta;
     }
-    return { passThrough, isolated, max, diff, total: gpu.length };
+    return { active, max, diff, total: gpu.length };
   });
-  expect(result.passThrough).toBe(true);
-  expect(result.isolated).toBe(false);
+  expect(result.active).toBe(true);
   expect(result.max).toBeLessThanOrEqual(2);
   expect(result.diff / result.total).toBeLessThan(0.35);
 });

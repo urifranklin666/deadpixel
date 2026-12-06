@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/urifranklin666/deadpixel/actions/workflows/ci.yml/badge.svg)](https://github.com/urifranklin666/deadpixel/actions/workflows/ci.yml)
 
-DEADPIXEL is a local-first raster editor for the browser and Windows. It includes layers, selections, brushes, text, filters, an optional WebGL2 compositor for flat documents, configurable multi-snapshot crash recovery, offline PWA support, native Save/Save As where supported, managed recent projects, layered PSD import and export with a flattened fallback, TIFF import and export, AVIF import, PDF export, and a nondestructive Signal Rack with painted masks, module-stage caching, and worker-backed document or per-layer processing.
+DEADPIXEL is a local-first raster editor for the browser and Windows. It includes layers, selections, brushes, text, filters, an optional WebGL2 compositor for layered documents, configurable multi-snapshot crash recovery, offline PWA support, native Save/Save As where supported, managed recent projects, layered PSD import and export with a flattened fallback, TIFF import and export, AVIF import, PDF export, and a nondestructive Signal Rack with painted masks, module-stage caching, and worker-backed document or per-layer processing.
 
 It can also publish a read-only, client-side-encrypted share link: the browser encrypts the project, the server stores ciphertext, and the key never leaves the URL fragment. Links created on a browser are listed in FILE ▸ Manage Share Links… where they can be copied or revoked. Six public starters live in FILE ▸ New From Template….
 
