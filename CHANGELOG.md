@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.26.0
+
+### Changed
+
+- TIFF export now writes LZW-compressed strips instead of raw pixels. Flat colors, transparency, and repeated patterns shrink substantially; the file remains a standard 8-bit RGBA TIFF.
+- PSD and TIFF writers share the PackBits and LZW coders through `site/js/packbits.js` and `site/js/lzw.js`.
+
+### Fixed
+
+- The TIFF LZW reader now applies TIFF's early-change rule when the code width grows from 9 to 10, 10 to 11, or 11 to 12 bits. Streams that crossed a boundary previously failed or decoded incorrectly.
+
 ## 2.25.0
 
 ### Added

@@ -134,6 +134,21 @@ test('tiled TIFF decodes chunky, planar, PackBits, and LZW tiles with edge paddi
   }
 });
 
+test('encoded TIFF uses LZW and shrinks flat strips', () => {
+  const width = 64, height = 64;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let pixel = 0; pixel < width * height; pixel++) {
+    data[pixel * 4] = 255;
+    data[pixel * 4 + 3] = 255;
+  }
+  const bytes = encodeTiff({ width, height, data });
+  assert.ok(bytes.length < width * height * 4);
+  const parsed = parseTiff(bytes);
+  assert.equal(parsed.width, width);
+  assert.equal(parsed.height, height);
+  assert.deepEqual([...parsed.data.slice(0, 4)], [255, 0, 0, 255]);
+});
+
 test('unsupported TIFF constructs fail with explicit messages', () => {
   const input = rgba();
   assert.throws(() => parseTiff(Buffer.from('nope')), /TIFF/);

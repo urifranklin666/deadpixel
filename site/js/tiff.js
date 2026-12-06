@@ -7,6 +7,8 @@
  * an explicit message instead of partially decoding.
  */
 
+import { encodeLzw } from './lzw.js';
+
 const MAX_DIMENSION = 32768;
 const MAX_PIXELS = 128 * 1024 * 1024;
 const TYPE_SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8 };
@@ -75,7 +77,9 @@ function decodeLzw(input) {
     for (const value of entry) out.push(value);
     if (previous) {
       dictionary[nextCode++] = [...previous, entry[0]];
-      if (nextCode === (1 << codeSize) && codeSize < 12) codeSize++;
+      // TIFF LZW uses early change: the decoder is one dictionary entry behind
+      // the encoder when it reads the next code.
+      if (nextCode === (1 << codeSize) - 1 && codeSize < 12) codeSize++;
     }
     previous = entry;
   }
@@ -351,7 +355,7 @@ export function parseTiff(input) {
   };
 }
 
-/* Write an uncompressed 8-bit RGBA TIFF in one little-endian strip. The
+/* Write an 8-bit RGBA TIFF in one little-endian LZW strip. The
    flattened composite is the only thing DEADPIXEL bakes, so this stays a
    faithful raster export rather than pretending to preserve the layer tree. */
 export function encodeTiff({ width, height, data }) {
@@ -362,16 +366,17 @@ export function encodeTiff({ width, height, data }) {
   if (!ArrayBuffer.isView(data) || data.length !== width * height * 4) {
     fail('RGBA data does not match the TIFF canvas');
   }
+  const compressed = encodeLzw(data);
   const tags = [
     { tag: 256, type: 4, values: [width] },
     { tag: 257, type: 4, values: [height] },
     { tag: 258, type: 3, values: [8, 8, 8, 8] },
-    { tag: 259, type: 3, values: [1] },
+    { tag: 259, type: 3, values: [5] }, // LZW
     { tag: 262, type: 3, values: [2] },
     { tag: 273, type: 4, values: [0] }, // patched with the strip offset
     { tag: 277, type: 3, values: [4] },
     { tag: 278, type: 4, values: [height] },
-    { tag: 279, type: 4, values: [data.length] },
+    { tag: 279, type: 4, values: [compressed.length] },
     { tag: 284, type: 3, values: [1] },
     { tag: 338, type: 3, values: [2] }, // unassociated alpha
   ];
@@ -380,7 +385,7 @@ export function encodeTiff({ width, height, data }) {
   const stripOffset = bitsOffset + 8;
   tags.find((entry) => entry.tag === 273).values = [stripOffset];
 
-  const out = new Uint8Array(stripOffset + data.length);
+  const out = new Uint8Array(stripOffset + compressed.length);
   const view = new DataView(out.buffer);
   out[0] = 0x49; out[1] = 0x49; // II
   view.setUint16(2, 42, true);
@@ -398,6 +403,6 @@ export function encodeTiff({ width, height, data }) {
   }
   view.setUint32(at, 0, true); // no next IFD
   [8, 8, 8, 8].forEach((value, index) => view.setUint16(bitsOffset + index * 2, value, true));
-  out.set(data, stripOffset);
+  out.set(compressed, stripOffset);
   return out;
 }

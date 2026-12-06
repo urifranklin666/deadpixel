@@ -3,6 +3,8 @@
    Layer trees, CMYK, indexed, Lab, ZIP-compressed image data, and PSB are
    rejected with an explicit message. */
 
+import { packBits } from './packbits.js';
+
 const MAX_DIMENSION = 32768;
 const MAX_PIXELS = 128 * 1024 * 1024;
 
@@ -437,42 +439,12 @@ export function parsePsdLayers(input) {
 
 /* Write a flattened 8-bit RGBA PSD (version 1, PackBits RLE image data).
    Input data is RGBA in the same layout as ImageData. */
-function packBitsRow(row) {
-  const out = [];
-  let index = 0;
-  while (index < row.length) {
-    let run = 1;
-    while (index + run < row.length && row[index + run] === row[index] && run < 128) run++;
-    if (run >= 3) {
-      out.push(257 - run, row[index]);
-      index += run;
-      continue;
-    }
-    let literal = 0;
-    while (index + literal < row.length && literal < 128) {
-      let nextRun = 1;
-      while (index + literal + nextRun < row.length && row[index + literal + nextRun] === row[index + literal] && nextRun < 128) nextRun++;
-      if (nextRun >= 3) break;
-      literal++;
-    }
-    if (!literal) {
-      out.push(257 - run, row[index]);
-      index += run;
-      continue;
-    }
-    out.push(literal - 1);
-    for (let k = 0; k < literal; k++) out.push(row[index + k]);
-    index += literal;
-  }
-  return Uint8Array.from(out);
-}
-
 function encodePlane(plane, width, height) {
   const counts = new Uint8Array(height * 2);
   const rows = [];
   let total = 0;
   for (let row = 0; row < height; row++) {
-    const packed = packBitsRow(plane.subarray(row * width, (row + 1) * width));
+    const packed = packBits(plane.subarray(row * width, (row + 1) * width));
     counts[row * 2] = packed.length >> 8;
     counts[row * 2 + 1] = packed.length & 0xff;
     rows.push(packed);
@@ -504,7 +476,7 @@ export function encodePsd({ width, height, data }) {
     const plane = new Uint8Array(planeSize);
     for (let pixel = 0; pixel < planeSize; pixel++) plane[pixel] = data[pixel * 4 + channel];
     for (let row = 0; row < height; row++) {
-      const packed = packBitsRow(plane.subarray(row * width, (row + 1) * width));
+      const packed = packBits(plane.subarray(row * width, (row + 1) * width));
       const at = (channel * height + row) * 2;
       counts[at] = packed.length >> 8;
       counts[at + 1] = packed.length & 0xff;

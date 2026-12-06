@@ -1,9 +1,10 @@
 {
-  "version": "2.25.0",
-  "build": "0196424",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.25.0",
+  "version": "2.26.0",
+  "build": "86a2a61",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.26.0",
   "notes": [
-    "Tiled TIFF import: TileWidth, TileLength, TileOffsets, and TileByteCounts are decoded for chunky and planar files, including edge padding. Uncompressed, PackBits, LZW, and DEFLATE tiles work; strips remain the default path.",
-    "TIFF fixture generation covers tiles, and unit coverage compares tiled output against the equivalent strip decode for chunky, planar, PackBits, and LZW cases."
+    "TIFF export now writes LZW-compressed strips instead of raw pixels. Flat colors, transparency, and repeated patterns shrink substantially; the file remains a standard 8-bit RGBA TIFF.",
+    "PSD and TIFF writers share the PackBits and LZW coders through site/js/packbits.js and site/js/lzw.js.",
+    "The TIFF LZW reader now applies TIFF's early-change rule when the code width grows from 9 to 10, 10 to 11, or 11 to 12 bits. Streams that crossed a boundary previously failed or decoded incorrectly."
   ]
 }

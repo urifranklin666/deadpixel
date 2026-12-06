@@ -2,6 +2,7 @@
    the tags DEADPIXEL reads and the compressions the parser supports. */
 
 import { deflateSync } from 'node:zlib';
+import { encodeLzw } from '../../site/js/lzw.js';
 
 const TYPE = { BYTE: 1, ASCII: 2, SHORT: 3, LONG: 4, RATIONAL: 5 };
 const SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8 };
@@ -29,59 +30,10 @@ function packBits(input) {
   return Uint8Array.from(out);
 }
 
-function lzw(input) {
-  let dictionary = new Map();
-  let nextCode = 258;
-  let codeSize = 9;
-  const codes = [];
-  const emit = (code) => codes.push({ code, size: codeSize });
-  const reset = () => {
-    dictionary = new Map();
-    for (let i = 0; i < 256; i++) dictionary.set(String.fromCharCode(i), i);
-    nextCode = 258;
-    codeSize = 9;
-  };
-  reset();
-  emit(256);
-  if (input.length) {
-    let current = String.fromCharCode(input[0]);
-    for (let i = 1; i < input.length; i++) {
-      const char = String.fromCharCode(input[i]);
-      const joined = current + char;
-      if (dictionary.has(joined)) {
-        current = joined;
-        continue;
-      }
-      emit(dictionary.get(current));
-      if (nextCode < 4096) {
-        dictionary.set(joined, nextCode++);
-        if (nextCode === (1 << codeSize) && codeSize < 12) codeSize++;
-      } else {
-        emit(256);
-        reset();
-      }
-      current = char;
-    }
-    emit(dictionary.get(current));
-  }
-  emit(257);
-  const out = [];
-  let bits = 0;
-  let count = 0;
-  for (const { code, size } of codes) {
-    for (let bit = size - 1; bit >= 0; bit--) {
-      bits = (bits << 1) | ((code >> bit) & 1);
-      if (++count === 8) { out.push(bits); bits = 0; count = 0; }
-    }
-  }
-  if (count) out.push(bits << (8 - count));
-  return Uint8Array.from(out);
-}
-
 function compress(data, compression) {
   if (compression === 1) return data;
   if (compression === 32773) return packBits(data);
-  if (compression === 5) return lzw(data);
+  if (compression === 5) return encodeLzw(data);
   if (compression === 8 || compression === 32946) return deflateSync(Buffer.from(data));
   return data; // unsupported tags are left raw so the parser can reject them
 }

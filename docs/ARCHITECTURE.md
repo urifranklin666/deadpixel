@@ -21,6 +21,8 @@ network bar.
 | `site/js/pixelops.js` | ~220 | pure selection math (feather, exact grow/contract) |
 | `site/js/psd.js` | ~760 | PSD reader/writer: flattened and layered trees, masks, groups, PackBits RLE |
 | `site/js/tiff.js` | ~450 | TIFF reader/writer: endian, strips/tiles, LZW/DEFLATE/PackBits, RGB/gray/palette, alpha |
+| `site/js/packbits.js` | ~35 | PackBits coder shared by the PSD and TIFF writers |
+| `site/js/lzw.js` | ~55 | TIFF LZW encoder with dictionary reset and early-change widths |
 | `site/js/pdf.js` | ~80 | one-page PDF writer with a DCTDecode image XObject |
 | `site/js/*-worker.js` | small | processing, zip, PNG encode workers |
 | `site/js/actions.js` | ~70 | local filter-ritual storage: validation, caps, quota-safe reads/writes |
