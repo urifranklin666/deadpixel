@@ -1,11 +1,12 @@
 {
-  "version": "2.20.0",
-  "build": "1026c44",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.20.0",
+  "version": "2.21.0",
+  "build": "88800ac",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.21.0",
   "notes": [
-    "Layered PSD import: layer names, offsets, visibility, opacity, blend modes, clipping, layer masks, and groups open as editable DEADPIXEL layers instead of one flattened bitmap.",
-    "Layered PSD export (FILE ▸ EXPORT ▸ Export Layered PSD…): the document tree is written with raster/text layers, groups, masks, clipping, blend, opacity, and visibility. Adjustment layers must be flattened first; text is rasterized. No crop or scale is offered.",
-    "PSD files whose layers carry effects, vector masks, or adjustment payloads fall back to the validated flattened composite rather than showing a visually different document. The toast says which path was taken.",
-    "The PSD reader keeps the flattened parser as the fallback and adds a descriptor pass over layer records and channel data. Unit fixtures cover offsets, masks, hidden layers, groups, clipping, and unsupported payloads; browser coverage opens layered and fallback files."
+    "Optional WebGL2 compositor for flat raster/text documents, layer masks, clipping, and pass-through groups. Every blend mode in BLEND_MODES renders in one shader, layers cache as revision-keyed textures, and the result is copied into the existing 2D frame so readback, navigator, export, and tests are unchanged.",
+    "VIEW ▸ Toggle GPU Compositor (also in the command deck) persists the choice in deadpixel.gpu; ?gpu=1 and ?gpu=0 override it per session. The path is off by default.",
+    "GPU parity coverage compares all blend modes against Canvas2D, and the toggle/session behavior is covered in the browser suite.",
+    "Documents with isolated groups (masks, opacity, non-pass-through blend), adjustment layers, or Signal Rack effects stay on Canvas2D; context loss and unsupported documents fall back automatically.",
+    "On a hardware-accelerated GTX 1660, 1080p/8 flat layers measured ~9 ms warm versus ~16 ms Canvas2D; 4K measured ~39 ms warm versus ~110 ms. Software WebGL (SwiftShader) is slower, which is why the flag is opt-in."
   ]
 }

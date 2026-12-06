@@ -10,7 +10,8 @@ network bar.
 | Module | Lines | Responsibility |
 |---|---:|---|
 | `site/js/engine.js` | ~1.4k | `Doc`, layer tree, history, selection, geometry, signal-mask ownership |
-| `site/js/compositor.js` | ~280 | layer/group/adjustment rendering, clipping, masks, rack staging, preview jobs |
+| `site/js/compositor.js` | ~340 | layer/group/adjustment rendering, clipping, masks, rack staging, preview jobs |
+| `site/js/gl-compositor.js` | ~300 | optional WebGL2 path for flat raster/text documents; Canvas2D fallback |
 | `site/js/tools.js` | ~1.7k | pointer tools and their overlays (brush, selections, crop, retouch, pen, transform) |
 | `site/js/brushes.js` | ~530 | brush tips, stroke interpolation, stamps |
 | `site/js/filters.js` | ~790 | filter registry, pixel kernels, signal-rack processing, cancellation |
@@ -44,6 +45,14 @@ The compositor caches per-layer content, group renders, and signal-rack
 stages. A preview compose runs the rack in a worker at a reduced resolution
 when the document is large; superseded jobs are cancelled by generation.
 Full-resolution work runs synchronously before save/export.
+
+`gl-compositor.js` is an optional WebGL2 path for flat raster/text documents
+with no isolated groups, adjustment layers, or rack effects. Layer masks,
+clipping, and pass-through groups flatten through the same shader. It renders
+one full-screen shader pass per layer into ping-pong framebuffers, caches a
+texture per layer revision, then copies the GPU canvas into the 2D frame. It is
+off by default (`VIEW ▸ Toggle GPU Compositor`, `deadpixel.gpu`, `?gpu=1` or
+`?gpu=0`); every unsupported document and every context loss stays on Canvas2D.
 
 ## History
 

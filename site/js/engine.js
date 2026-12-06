@@ -612,6 +612,11 @@ export class Doc extends EventTarget {
   setEffectBypass(owner, bypass) { this._compositor.setBypass(owner, bypass); }
   compose() { return this._compositor.compose(); }
   composePreview(onReady) { return this._compositor.compose(true, onReady); }
+  setGPU(value) {
+    this._compositor.setGPU(value);
+    this.dispatchEvent(new CustomEvent('change', { detail: { structural: false } }));
+  }
+  get gpuActive() { return this._compositor.gpuActive; }
 
   /* flattened copy on white/transparent for export */
   flattenedCanvas(background = null) {

@@ -34,8 +34,11 @@ the shell, and the browser suite still passes.
 
 ## Phase 2 — Credibility (next)
 
-- [ ] WebGL2 compositor behind a flag; Canvas2D remains the fallback (#26)
-- [ ] Dirty-rect/tile invalidation and a texture cache per layer
+- [x] WebGL2 compositor for flat raster/text documents behind a flag; Canvas2D remains the fallback (#26)
+- [x] Pass-through group flattening in the GPU path (#26)
+- [ ] Isolated group framebuffers and adjustment sampling in the GPU path (#26)
+- [x] Per-layer texture cache keyed by revision
+- [ ] Dirty-rect/tile invalidation
 - [x] Flattened PSD import/export (8/16-bit RGB/grayscale in, 8-bit RGBA out)
 - [x] Layered PSD import: names, offsets, visibility, opacity, blend, clipping, masks, groups (#27)
 - [x] Layered PSD export: raster/text layers, groups, masks, clipping, blend, opacity, visibility (#27)

@@ -1566,6 +1566,139 @@ test('layered PSD export round-trips groups, masks, clipping, and visibility', a
   expect(roundTrip.pixel).toEqual([0, 0, 0, 255]); // blue × red, masked column
 });
 
+test('GPU compositor matches Canvas2D for flat blend modes', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { Doc } = await import('/js/engine.js');
+    const app = window.deadpixel;
+    const D = new Doc(64, 64, { name: 'GPU PARITY', bg: '#102030' });
+    app.attachDoc(D);
+    const layers = [
+      ['#ff0000', 'multiply'], ['#00ff00', 'screen'], ['#0000ff', 'overlay'],
+      ['#ffff00', 'darken'], ['#00ffff', 'lighten'], ['#ff00ff', 'difference'],
+      ['#808080', 'soft-light'], ['#00aaff', 'hue'], ['#ff8800', 'saturation'],
+      ['#8844ff', 'color'], ['#66ffcc', 'luminosity'], ['#123456', 'source-over'],
+    ];
+    for (const [color, blend] of layers) {
+      const layer = D.addLayer(null, blend);
+      layer.ctx.fillStyle = color;
+      layer.ctx.globalAlpha = .7;
+      layer.ctx.fillRect(0, 0, 64, 64);
+      layer.globalAlpha = 1;
+      layer.blend = blend;
+      layer.revision++;
+    }
+    D.changed();
+    D.compose();
+    const masked = D.addLayer(null, 'MASKED');
+    masked.ctx.fillStyle = '#ffffff';
+    masked.ctx.fillRect(0, 0, 64, 64);
+    masked.revision++;
+    D.addLayerMask(masked.id, 'reveal-all');
+    D.withMaskSnapshot('Mask half', masked, (mctx) => {
+      mctx.globalCompositeOperation = 'destination-out';
+      mctx.fillRect(0, 0, 32, 64);
+    });
+    D.changed();
+    D.compose();
+    const clipBase = D.addLayer(null, 'CLIP BASE');
+    clipBase.ctx.fillStyle = '#ff8800';
+    clipBase.ctx.fillRect(8, 8, 48, 48);
+    clipBase.revision++;
+    const clipped = D.addLayer(null, 'CLIP OVER');
+    clipped.ctx.fillStyle = '#00ffff';
+    clipped.ctx.fillRect(0, 0, 64, 64);
+    clipped.revision++;
+    D.setClipped(clipped.id, true);
+    D.changed();
+    D.compose();
+    const defaultActive = D.gpuActive;
+    D.setGPU(true);
+    D.compose();
+    const gpuActive = D.gpuActive;
+    const gpu = Array.from(D._compoCtx.getImageData(0, 0, 64, 64).data);
+    D.setGPU(false);
+    D.compose();
+    const cpuActive = D.gpuActive;
+    const cpu = Array.from(D._compoCtx.getImageData(0, 0, 64, 64).data);
+    let max = 0;
+    let diff = 0;
+    for (let index = 0; index < gpu.length; index++) {
+      const delta = Math.abs(gpu[index] - cpu[index]);
+      if (delta) diff++;
+      if (delta > max) max = delta;
+    }
+    return { defaultActive, gpuActive, cpuActive, max, diff, total: gpu.length };
+  });
+  expect(result.defaultActive).toBe(false);
+  expect(result.gpuActive).toBe(true);
+  expect(result.cpuActive).toBe(false);
+  expect(result.max).toBeLessThanOrEqual(2);
+  expect(result.diff / result.total).toBeLessThan(0.35);
+});
+
+test('GPU flattens pass-through groups and falls back for isolated groups', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { Doc } = await import('/js/engine.js');
+    const app = window.deadpixel;
+    const D = new Doc(64, 64, { name: 'GPU GROUP', bg: '#101010' });
+    app.attachDoc(D);
+    const child = D.addLayer(null, 'CHILD');
+    child.ctx.fillStyle = '#00ffcc';
+    child.ctx.fillRect(8, 8, 40, 40);
+    child.revision++;
+    const group = D.groupFromActive();
+    group.name = 'SET';
+    group.blend = 'pass-through';
+    D.changed();
+    D.setGPU(true);
+    D.compose();
+    const passThrough = D.gpuActive;
+    const gpu = Array.from(D._compoCtx.getImageData(0, 0, 64, 64).data);
+    group.blend = 'source-over';
+    D.changed();
+    D.compose();
+    const isolated = D.gpuActive;
+    const cpu = Array.from(D._compoCtx.getImageData(0, 0, 64, 64).data);
+    let max = 0;
+    let diff = 0;
+    for (let index = 0; index < gpu.length; index++) {
+      const delta = Math.abs(gpu[index] - cpu[index]);
+      if (delta) diff++;
+      if (delta > max) max = delta;
+    }
+    return { passThrough, isolated, max, diff, total: gpu.length };
+  });
+  expect(result.passThrough).toBe(true);
+  expect(result.isolated).toBe(false);
+  expect(result.max).toBeLessThanOrEqual(2);
+  expect(result.diff / result.total).toBeLessThan(0.35);
+});
+
+test('the GPU command toggles the compositor and persists the choice', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { Doc } = await import('/js/engine.js');
+    const app = window.deadpixel;
+    app.attachDoc(new Doc(8, 8, { name: 'GPU TOGGLE', bg: '#050505' }));
+    const D = app.doc;
+    D.compose();
+    const before = D.gpuActive;
+    app.cmd['view.gpu'].run();
+    const storedOn = localStorage.getItem('deadpixel.gpu');
+    D.compose();
+    const afterOn = D.gpuActive;
+    app.cmd['view.gpu'].run();
+    const storedOff = localStorage.getItem('deadpixel.gpu');
+    D.compose();
+    const afterOff = D.gpuActive;
+    return { before, storedOn, afterOn, storedOff, afterOff };
+  });
+  expect(result.before).toBe(false);
+  expect(result.storedOn).toBe('on');
+  expect(result.afterOn).toBe(true);
+  expect(result.storedOff).toBe('off');
+  expect(result.afterOff).toBe(false);
+});
+
 test('PSD export writes a valid 8BPS composite', async ({ page }) => {
   await page.evaluate(() => {
     const app = window.deadpixel;

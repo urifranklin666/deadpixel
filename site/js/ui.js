@@ -9,6 +9,7 @@ import { SHARE_MAX_BYTES, SHARE_TTL_HOURS, encryptShare, uploadShare, shareLink,
 import { APP_VERSION, BUILD_ID, INSTALLER_URL, RELEASE_URL, UPDATE_ENDPOINT } from './version.js';
 import { createRegistry } from './registry.js';
 import { exporterRegistry } from './formats.js';
+import { GLCompositor } from './gl-compositor.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 export { APP_VERSION } from './version.js';
@@ -922,6 +923,15 @@ export function buildCommands(app) {
     'view.zoomout': { label: 'Zoom Out', key: 'Ctrl+-', run: needDoc(() => app.zoomAt(null, null, 1 / 1.25)) },
     'view.fit': { label: 'Fit On Screen', key: 'Ctrl+0', run: needDoc(() => app.fitView()) },
     'view.hundred': { label: 'Actual Pixels (100%)', key: 'Ctrl+1', run: needDoc(() => app.setZoom(1)) },
+    'view.gpu': { label: 'Toggle GPU Compositor', key: null, enabled: available('WEBGL2 UNAVAILABLE', () => GLCompositor.available()), run: needDoc(() => {
+      let current = null;
+      try { current = localStorage.getItem('deadpixel.gpu'); } catch (_) { /* private mode */ }
+      const on = current !== 'on';
+      try { localStorage.setItem('deadpixel.gpu', on ? 'on' : 'off'); } catch (_) { /* private mode */ }
+      D().setGPU(on);
+      app.requestRender();
+      toast(on ? 'GPU COMPOSITOR ON' : 'GPU COMPOSITOR OFF — CANVAS2D');
+    }) },
     'view.fullscreen': { label: 'Fullscreen', key: null, run: () => {
       if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen();
@@ -1000,7 +1010,7 @@ const MENU_LAYOUT = [
     null, 'layer.merge', 'layer.rasterizegroup', 'layer.rasterize', null, 'layer.flatten']],
   ['SELECT', ['select.all', 'select.none', 'select.invert', null, 'select.feather', 'select.expand', 'select.contract', null, 'select.quickmask', 'select.bycolor']],
   ['FILTER', ['filter.repeat', null, { sub: 'SIGNAL PRESETS', items: () => BUILTIN_ACTIONS.map(a => 'preset.' + a.id) }, null, { sub: 'ALL FILTERS', items: () => FILTERS.filter(f => f.group === 'filter').map(f => 'fx.' + f.id) }]],
-  ['VIEW', ['view.zoomin', 'view.zoomout', 'view.fit', 'view.hundred', null, 'view.fullscreen']],
+  ['VIEW', ['view.zoomin', 'view.zoomout', 'view.fit', 'view.hundred', null, 'view.gpu', 'view.fullscreen']],
   ['HELP', ['help.commands', 'help.shortcuts', 'help.projectsettings', 'help.updates', 'help.diagnostics', 'help.report', null, 'help.about', 'file.windows', 'help.home']],
 ];
 

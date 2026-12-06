@@ -1,6 +1,6 @@
 # ADR 0005 — GPU compositor with a Canvas2D fallback
 
-- **Status:** proposed
+- **Status:** accepted (partial)
 - **Depends on:** Phase 2 roadmap
 
 ## Context
@@ -24,6 +24,18 @@ Introduce a WebGL2 compositor behind a runtime flag:
 5. Canvas2D remains the fallback and the reference implementation for tests.
 
 WebGPU is deferred until WebGL2 ships and is measured.
+
+## Implementation status
+
+`site/js/gl-compositor.js` ships steps 1, 2, and 5 for flat raster/text
+documents, layer masks, clipping, and pass-through groups: revision-keyed
+textures, one shader pass per layer with every `BLEND_MODES` mode, and a
+Canvas2D fallback. The path is opt-in through `VIEW ▸ Toggle GPU Compositor`,
+`deadpixel.gpu`, or `?gpu=1`/`?gpu=0`.
+
+Isolated groups, adjustment layers, and dirty tiles still use Canvas2D.
+Context loss disables the GPU path for the session and recomposes on the next
+frame.
 
 ## Consequences
 

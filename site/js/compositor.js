@@ -1,4 +1,5 @@
 import { makeCanvas, copyCanvas } from './canvas.js';
+import { GLCompositor, gpuEligible, gpuRequested } from './gl-compositor.js';
 
 let adjustmentFilters = [];
 export function setAdjustFilters(filters) { adjustmentFilters = filters || []; }
@@ -49,6 +50,9 @@ export class Compositor {
   #rackCache = new WeakMap();
   #groupCache = new WeakMap();
   #nextContentId = 0;
+  #gpu = null;
+  #gpuMode = null;
+  #gpuFailed = false;
 
   constructor(doc) {
     this.doc = doc;
@@ -65,6 +69,44 @@ export class Compositor {
   get context() { return this.canvas.getContext('2d', { willReadFrequently: true }); }
   get complete() { return this.#frameComplete; }
   get pending() { return this.#jobs.values().next().value ?? null; }
+  get gpuActive() { return !!this.#gpu && !this.#gpuFailed && this.#gpuAllowed(); }
+
+  setGPU(value) {
+    this.#gpuMode = value == null ? null : !!value;
+    if (this.#gpuMode) this.#gpuFailed = false;
+    this.invalidate();
+  }
+
+  #gpuAllowed() {
+    if (this.#gpuFailed) return false;
+    if (this.#gpuMode === false) return false;
+    if (!gpuEligible(this.doc)) return false;
+    if (this.#gpuMode === true) return true;
+    return gpuRequested();
+  }
+
+  #composeGPU() {
+    if (!this.#gpuAllowed()) return false;
+    if (!this.#gpu) {
+      try { this.#gpu = new GLCompositor(); }
+      catch (_) { this.#gpuFailed = true; return false; }
+    }
+    if (!this.#gpu.render(this.doc)) {
+      this.#gpuFailed = true;
+      this.#gpu = null;
+      return false;
+    }
+    const ctx = this.context;
+    try {
+      ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      ctx.drawImage(this.#gpu.canvas, 0, 0);
+    } catch (_) {
+      this.#gpuFailed = true;
+      this.#gpu = null;
+      return false;
+    }
+    return true;
+  }
 
   invalidate() {
     this.#frameMode = null;
@@ -85,6 +127,11 @@ export class Compositor {
       return this.canvas;
     }
     if (!preview) this.invalidate();
+    if (this.#composeGPU()) {
+      this.#frameMode = mode;
+      this.#frameComplete = true;
+      return this.canvas;
+    }
     const ctx = this.context;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const options = { preview, onReady };

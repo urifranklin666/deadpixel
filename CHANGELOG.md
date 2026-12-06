@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.21.0
+
+### Added
+
+- Optional WebGL2 compositor for flat raster/text documents, layer masks, clipping, and pass-through groups. Every blend mode in `BLEND_MODES` renders in one shader, layers cache as revision-keyed textures, and the result is copied into the existing 2D frame so readback, navigator, export, and tests are unchanged.
+- `VIEW ▸ Toggle GPU Compositor` (also in the command deck) persists the choice in `deadpixel.gpu`; `?gpu=1` and `?gpu=0` override it per session. The path is off by default.
+- GPU parity coverage compares all blend modes against Canvas2D, and the toggle/session behavior is covered in the browser suite.
+
+### Changed
+
+- Documents with isolated groups (masks, opacity, non-pass-through blend), adjustment layers, or Signal Rack effects stay on Canvas2D; context loss and unsupported documents fall back automatically.
+- On a hardware-accelerated GTX 1660, 1080p/8 flat layers measured ~9 ms warm versus ~16 ms Canvas2D; 4K measured ~39 ms warm versus ~110 ms. Software WebGL (SwiftShader) is slower, which is why the flag is opt-in.
+
 ## 2.20.0
 
 ### Added
