@@ -222,9 +222,7 @@ export class Compositor {
 
   #canvasPartialEligible() {
     if ((this.doc.effects || []).length) return false;
-    return (this.doc.layers || []).every((layer) =>
-      layer.type !== 'group' && layer.type !== 'adjust' &&
-      !layer.mask && !layer.clipped && !(layer.effects || []).length);
+    return (this.doc.layers || []).every((layer) => !(layer.effects || []).length);
   }
 
   mergePair(list, index, replacement) {

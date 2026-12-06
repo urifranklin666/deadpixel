@@ -40,6 +40,7 @@ the shell, and the browser suite still passes.
 - [x] Per-layer texture cache keyed by revision
 - [x] Dirty-rect composition for GPU and Canvas2D brush edits
 - [x] 4K dirty-rect edits under 16 ms on both paths
+- [x] Canvas2D partial composition with groups, masks, clipping, and adjustments
 - [ ] Tiled invalidation beyond a single dirty rectangle; full 4K/8-layer compose under 100 ms
 - [x] Flattened PSD import/export (8/16-bit RGB/grayscale in, 8-bit RGBA out)
 - [x] Layered PSD import: names, offsets, visibility, opacity, blend, clipping, masks, groups (#27)

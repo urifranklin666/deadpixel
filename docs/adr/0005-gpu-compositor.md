@@ -40,9 +40,9 @@ hardware-accelerated WebGL2; explicit `VIEW ▸ Toggle GPU Compositor`,
 
 Clipped adjustment layers, non-Normal adjustment blends, tile-level invalidation
 beyond one rectangle, and Signal Rack effects still use Canvas2D. Canvas2D has
-its own dirty-rect path for flat documents so brush edits stay fast without a
-GPU. Context loss disables the GPU path for the session and recomposes on the
-next frame.
+its own dirty-rect path that covers groups, masks, clipping, and adjustments
+without a GPU. Context loss disables the GPU path for the session and recomposes
+on the next frame.
 
 ## Consequences
 

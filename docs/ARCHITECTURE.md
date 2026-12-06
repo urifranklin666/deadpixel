@@ -50,10 +50,10 @@ stages. A preview compose runs the rack in a worker at a reduced resolution
 when the document is large; superseded jobs are cancelled by generation.
 Full-resolution work runs synchronously before save/export.
 
-Flat documents with a dirty rectangle—typically a brush stroke—clear and
-redraw only that region under a 2D clip when the GPU path is unavailable.
-Groups, masks, clipping, adjustment layers, and rack effects still take the
-full Canvas2D path.
+Documents with a dirty rectangle—typically a brush stroke—clear and redraw only
+that region under a 2D clip when the GPU path is unavailable. Groups, masks,
+clipping, and adjustment layers are supported in the partial path; documents
+with Signal Rack effects still take the full Canvas2D path.
 
 `gl-compositor.js` is an optional WebGL2 path for raster/text documents,
 layer masks, clipping, groups up to four levels deep, and every built-in

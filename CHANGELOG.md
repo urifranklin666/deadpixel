@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.37.0
+
+### Changed
+
+- Canvas2D partial composition now covers groups, layer masks, clipping, and adjustment layers. Only documents with document- or layer-level Signal Rack effects keep the full redraw path.
+- Complex dirty renders are verified against a full redraw in the browser suite.
+
 ## 2.36.0
 
 ### Added

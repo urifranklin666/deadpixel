@@ -2021,6 +2021,54 @@ test('Canvas2D dirty-rect composition matches a full render', async ({ page }) =
   expect(result.diff).toBe(0);
 });
 
+test('Canvas2D partial composition handles groups, masks, and adjustments', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { Doc } = await import('/js/engine.js');
+    const app = window.deadpixel;
+    const D = new Doc(96, 96, { name: 'CANVAS COMPLEX', bg: '#301020' });
+    app.attachDoc(D);
+    D.setGPU(false);
+    const child = D.addLayer(null, 'CHILD');
+    child.ctx.fillStyle = '#20c080';
+    child.ctx.fillRect(8, 8, 50, 50);
+    child.revision++;
+    const group = D.groupFromActive();
+    group.name = 'SET';
+    group.opacity = .8;
+    group.blend = 'multiply';
+    D.addLayerMask(group.id, 'reveal-all');
+    D.withMaskSnapshot('Mask group', group, (mctx) => {
+      mctx.globalCompositeOperation = 'destination-out';
+      mctx.fillRect(48, 0, 48, 96);
+    });
+    D.addAdjustmentLayer('invert', {});
+    D.changed();
+    D.compose();
+    const rect = { x: 20, y: 20, w: 10, h: 10 };
+    child.ctx.fillStyle = '#ff2040';
+    child.ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    child.revision++;
+    D.changed(false, { layer: child, rect });
+    D.compose();
+    const partial = D._compoPartial;
+    const partialPixels = Array.from(D._compoCtx.getImageData(0, 0, 96, 96).data);
+    D.changed(true);
+    D.compose();
+    const fullPixels = Array.from(D._compoCtx.getImageData(0, 0, 96, 96).data);
+    let max = 0;
+    let diff = 0;
+    for (let index = 0; index < partialPixels.length; index++) {
+      const delta = Math.abs(partialPixels[index] - fullPixels[index]);
+      if (delta) diff++;
+      if (delta > max) max = delta;
+    }
+    return { partial, max, diff, total: partialPixels.length };
+  });
+  expect(result.partial).toBe(true);
+  expect(result.max).toBe(0);
+  expect(result.diff).toBe(0);
+});
+
 test('the GPU command toggles the compositor and persists the choice', async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { Doc } = await import('/js/engine.js');
