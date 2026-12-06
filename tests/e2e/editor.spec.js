@@ -1793,6 +1793,56 @@ test('GPU matches Canvas2D for masked semi-transparent nested groups', async ({ 
   expect(result.diff / result.total).toBeLessThan(0.35);
 });
 
+test('GPU matches Canvas2D for supported adjustment layers', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { Doc } = await import('/js/engine.js');
+    const app = window.deadpixel;
+    const D = new Doc(64, 64, { name: 'GPU ADJUST', bg: '#204060' });
+    app.attachDoc(D);
+    const base = D.activeLayer;
+    const gradient = base.ctx.createLinearGradient(0, 0, 64, 64);
+    gradient.addColorStop(0, '#ff8030');
+    gradient.addColorStop(.5, '#30c0ff');
+    gradient.addColorStop(1, '#102020');
+    base.ctx.fillStyle = gradient;
+    base.ctx.fillRect(0, 0, 64, 64);
+    base.revision++;
+    D.addAdjustmentLayer('invert', {});
+    D.addAdjustmentLayer('brightness-contrast', { brightness: 18, contrast: 15 });
+    D.addAdjustmentLayer('exposure', { stops: 8, offset: 4 });
+    D.addAdjustmentLayer('posterize', { levels: 5 });
+    D.addAdjustmentLayer('threshold', { level: 110 });
+    D.addAdjustmentLayer('vibrance', { amount: 35 });
+    D.addAdjustmentLayer('photo-filter', { warmth: 18, tint: 4 });
+    D.addAdjustmentLayer('desaturate', {});
+    D.changed();
+    D.setGPU(true);
+    D.compose();
+    const active = D.gpuActive;
+    const gpu = Array.from(D._compoCtx.getImageData(0, 0, 64, 64).data);
+    D.setGPU(false);
+    D.compose();
+    const cpu = Array.from(D._compoCtx.getImageData(0, 0, 64, 64).data);
+    let max = 0;
+    let diff = 0;
+    for (let index = 0; index < gpu.length; index++) {
+      const delta = Math.abs(gpu[index] - cpu[index]);
+      if (delta) diff++;
+      if (delta > max) max = delta;
+    }
+    D.addAdjustmentLayer('hsl', { hue: 20, saturation: 10, lightness: 0 });
+    D.changed();
+    D.setGPU(true);
+    D.compose();
+    const unsupported = D.gpuActive;
+    return { active, unsupported, max, diff, total: gpu.length };
+  });
+  expect(result.active).toBe(true);
+  expect(result.unsupported).toBe(false);
+  expect(result.max).toBeLessThanOrEqual(2);
+  expect(result.diff / result.total).toBeLessThan(0.35);
+});
+
 test('the GPU command toggles the compositor and persists the choice', async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { Doc } = await import('/js/engine.js');

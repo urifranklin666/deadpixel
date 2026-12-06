@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.32.0
+
+### Added
+
+- The WebGL2 compositor now applies supported adjustment layers in shader: Brightness/Contrast, Invert, Desaturate, Posterize, Threshold, Vibrance, Photo Filter, and Exposure. Layer masks, opacity, and groups work with them.
+- Adjustment layers using Hue/Saturation, Levels, or Colorize, clipped adjustment layers, and non-Normal adjustment blends fall back to Canvas2D.
+
+### Internal
+
+- Browser parity coverage stacks all supported adjustment filters over a gradient and checks the unsupported-filter fallback path.
+
 ## 2.31.0
 
 ### Changed

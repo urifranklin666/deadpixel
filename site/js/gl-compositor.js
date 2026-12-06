@@ -15,6 +15,35 @@ const BLEND_MODE = {
   difference: 10, exclusion: 11, hue: 12, saturation: 13, color: 14, luminosity: 15,
 };
 
+const ADJUST_INDEX = {
+  'brightness-contrast': 0, invert: 1, desaturate: 2, posterize: 3,
+  threshold: 4, vibrance: 5, 'photo-filter': 6, exposure: 7,
+};
+
+const ADJUST_DEFAULTS = {
+  'brightness-contrast': { brightness: 0, contrast: 0 },
+  invert: {},
+  desaturate: {},
+  posterize: { levels: 4 },
+  threshold: { level: 128 },
+  vibrance: { amount: 25 },
+  'photo-filter': { warmth: 10, tint: 0 },
+  exposure: { stops: 0, offset: 0 },
+};
+
+function adjustParams(filter, params) {
+  const p = { ...ADJUST_DEFAULTS[filter], ...(params || {}) };
+  switch (filter) {
+    case 'brightness-contrast': return [p.brightness, p.contrast, 0, 0];
+    case 'posterize': return [p.levels, 0, 0, 0];
+    case 'threshold': return [p.level, 0, 0, 0];
+    case 'vibrance': return [p.amount, 0, 0, 0];
+    case 'photo-filter': return [p.warmth, p.tint, 0, 0];
+    case 'exposure': return [p.stops, p.offset, 0, 0];
+    default: return [0, 0, 0, 0];
+  }
+}
+
 function storageFlag() {
   try {
     if (typeof localStorage === 'undefined') return null;
@@ -47,7 +76,11 @@ const MAX_GPU_DEPTH = 4;
 
 function treeSupported(nodes, depth = 0) {
   if (depth > MAX_GPU_DEPTH) return false;
-  for (const node of nodes) {
+  const lastClipped = nodes.reduce((last, node, index) => (
+    node.visible !== false && (node.opacity == null ? 1 : node.opacity) > 0 && node.clipped ? index : last
+  ), -1);
+  for (let index = 0; index < nodes.length; index++) {
+    const node = nodes[index];
     if (node.visible === false || node.opacity === 0) continue;
     if (node.type === 'group') {
       if ((node.effects || []).length) return false;
@@ -57,6 +90,12 @@ function treeSupported(nodes, depth = 0) {
       if ((node.effects || []).length) return false;
       if (node.blend === 'pass-through') return false;
       if (!(node.blend in BLEND_MODE)) return false;
+    } else if (node.type === 'adjust') {
+      if ((node.effects || []).length) return false;
+      if (!(node.filter in ADJUST_INDEX)) return false;
+      if (node.clipped) return false;
+      if (node.blend && node.blend !== 'source-over') return false;
+      if (index < lastClipped) return false;
     } else {
       return false;
     }
@@ -190,6 +229,71 @@ void main() {
   outColor = vec4(rgb, alpha);
 }`;
 
+const ADJUST_FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+out vec4 outColor;
+uniform sampler2D u_source;
+uniform sampler2D u_mask;
+uniform int u_hasMask;
+uniform float u_opacity;
+uniform int u_adjust;
+uniform vec4 u_p0;
+
+vec3 adjustColor(vec3 c) {
+  if (u_adjust == 0) {
+    float br = u_p0.x * 1.275 / 255.0;
+    float con = clamp(u_p0.y / 100.0, -1.0, 1.0);
+    float f = con >= 0.0 ? 1.0 / max(0.0001, 1.0 - con) : 1.0 + con;
+    return clamp((c - 0.5019608) * f + 0.5019608 + br, 0.0, 1.0);
+  }
+  if (u_adjust == 1) return 1.0 - c;
+  if (u_adjust == 2) {
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    return vec3(l);
+  }
+  if (u_adjust == 3) {
+    float n = max(u_p0.x - 1.0, 1.0);
+    return floor(floor(c * n + 0.5) / n * 255.0 + 0.5) / 255.0;
+  }
+  if (u_adjust == 4) {
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    return vec3(l * 255.0 >= u_p0.x ? 1.0 : 0.0);
+  }
+  if (u_adjust == 5) {
+    float amount = u_p0.x / 220.0;
+    float mx = max(max(c.r, c.g), c.b);
+    float mn = min(min(c.r, c.g), c.b);
+    float sat = mx - mn;
+    float s = 1.0 + amount * (1.0 - sat);
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    return clamp(vec3(l) + (c - vec3(l)) * s, 0.0, 1.0);
+  }
+  if (u_adjust == 6) {
+    float wr = u_p0.x * 0.014;
+    float wb = -u_p0.x * 0.012;
+    float gt = u_p0.y * 0.012;
+    vec3 outColor;
+    outColor.r = c.r * (1.0 + wr) + wr * (20.0 / 255.0);
+    outColor.g = c.g * (1.0 + gt * 0.4) + gt * (8.0 / 255.0);
+    outColor.b = c.b * (1.0 + wb) + wb * (24.0 / 255.0);
+    return clamp(outColor, 0.0, 1.0);
+  }
+  if (u_adjust == 7) {
+    float gain = pow(2.0, u_p0.x / 10.0);
+    float off = u_p0.y * 2.0 / 255.0;
+    return clamp(c * gain + off, 0.0, 1.0);
+  }
+  return c;
+}
+
+void main() {
+  vec4 source = texture(u_source, v_uv);
+  float amount = u_opacity;
+  if (u_hasMask == 1) amount *= texture(u_mask, v_uv).a;
+  outColor = vec4(mix(source.rgb, adjustColor(source.rgb), amount), source.a);
+}`;
+
 export class GLCompositor {
   static #available = null;
   static #hardware = null;
@@ -239,6 +343,7 @@ export class GLCompositor {
     this.canvas.addEventListener('webglcontextrestored', () => {
       this.lost = false;
       this.program = null;
+      this.adjustProgram = null;
       this.quad = null;
       this.textures = new WeakMap();
       this.masks = new WeakMap();
@@ -297,6 +402,24 @@ export class GLCompositor {
       hasClipMask: gl.getUniformLocation(program, 'u_hasClipMask'),
     };
     this.position = gl.getAttribLocation(program, 'a_pos');
+
+    const adjust = gl.createProgram();
+    gl.attachShader(adjust, this.#compile(gl.VERTEX_SHADER, VERTEX));
+    gl.attachShader(adjust, this.#compile(gl.FRAGMENT_SHADER, ADJUST_FRAGMENT));
+    gl.linkProgram(adjust);
+    if (!gl.getProgramParameter(adjust, gl.LINK_STATUS)) {
+      throw new Error('WebGL adjustment program: ' + gl.getProgramInfoLog(adjust));
+    }
+    this.adjustProgram = adjust;
+    this.adjustUniforms = {
+      source: gl.getUniformLocation(adjust, 'u_source'),
+      mask: gl.getUniformLocation(adjust, 'u_mask'),
+      hasMask: gl.getUniformLocation(adjust, 'u_hasMask'),
+      opacity: gl.getUniformLocation(adjust, 'u_opacity'),
+      adjust: gl.getUniformLocation(adjust, 'u_adjust'),
+      p0: gl.getUniformLocation(adjust, 'u_p0'),
+    };
+    this.adjustPosition = gl.getAttribLocation(adjust, 'a_pos');
   }
 
   #texture(width, height) {
@@ -435,6 +558,10 @@ export class GLCompositor {
 
   #drawPass(state, texture, { mode, opacity, mask = null, clip = null, clipping = false }) {
     const gl = this.gl;
+    gl.useProgram(this.program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+    gl.enableVertexAttribArray(this.position);
+    gl.vertexAttribPointer(this.position, 2, gl.FLOAT, false, 0, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, state.target.framebuffer);
     gl.viewport(0, 0, this.width, this.height);
     gl.activeTexture(gl.TEXTURE0);
@@ -465,6 +592,31 @@ export class GLCompositor {
     state.target = swap;
   }
 
+  #drawAdjust(state, node) {
+    const gl = this.gl;
+    const masked = !!(node.mask && node.maskEnabled !== false);
+    gl.useProgram(this.adjustProgram);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+    gl.enableVertexAttribArray(this.adjustPosition);
+    gl.vertexAttribPointer(this.adjustPosition, 2, gl.FLOAT, false, 0, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, state.target.framebuffer);
+    gl.viewport(0, 0, this.width, this.height);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, state.backdrop.texture);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, masked ? this.#maskTexture(node) : this.#whiteTexture());
+    gl.uniform1i(this.adjustUniforms.source, 0);
+    gl.uniform1i(this.adjustUniforms.mask, 1);
+    gl.uniform1i(this.adjustUniforms.hasMask, masked ? 1 : 0);
+    gl.uniform1f(this.adjustUniforms.opacity, node.opacity == null ? 1 : node.opacity);
+    gl.uniform1i(this.adjustUniforms.adjust, ADJUST_INDEX[node.filter] ?? 0);
+    gl.uniform4fv(this.adjustUniforms.p0, adjustParams(node.filter, node.params));
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    const swap = state.backdrop;
+    state.backdrop = state.target;
+    state.target = swap;
+  }
+
   #renderList(nodes, state, depth) {
     const visible = nodes.filter((node) => node.visible !== false && (node.opacity == null ? 1 : node.opacity) > 0);
     const lastClipped = visible.findLastIndex((node) => node.clipped);
@@ -475,6 +627,11 @@ export class GLCompositor {
     for (let index = 0; index < visible.length; index++) {
       const node = visible[index];
       const laterClipped = index < lastClipped;
+      if (node.type === 'adjust') {
+        if (laterClipped) { dropRetained(); return false; }
+        this.#drawAdjust(state, node);
+        continue;
+      }
       if (node.type === 'group') {
         const inline = node.blend === 'pass-through' && (node.opacity == null ? 1 : node.opacity) >= 1
           && !node.mask && !(node.effects || []).length && !node.clipped && !laterClipped;

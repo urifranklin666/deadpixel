@@ -36,7 +36,8 @@ the shell, and the browser suite still passes.
 
 - [x] WebGL2 compositor for flat raster/text documents behind a flag; Canvas2D remains the fallback (#26)
 - [x] Pass-through, isolated, masked, and semi-transparent group framebuffers in the GPU path (#26)
-- [ ] Adjustment-layer sampling in the GPU path (#26)
+- [x] GPU adjustment sampling for Brightness/Contrast, Invert, Desaturate, Posterize, Threshold, Vibrance, Photo Filter, and Exposure (#26)
+- [ ] GPU sampling for Hue/Saturation, Levels, Colorize, and other adjustment kernels (#26)
 - [x] Per-layer texture cache keyed by revision
 - [ ] Dirty-rect/tile invalidation
 - [x] Flattened PSD import/export (8/16-bit RGB/grayscale in, 8-bit RGBA out)
