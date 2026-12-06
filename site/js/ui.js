@@ -785,7 +785,9 @@ function applySignalPreset(app, action, layer = false) {
 function applyRitual(app, action) {
   const D = app.doc;
   if (!D || !action?.steps?.length) return;
-  const next = [...(D.effects || []), ...action.steps.map((step, index) => ({
+  const target = action.scope === 'layer' ? D.activeLayer : D;
+  if (!target) { toast('NO ACTIVE LAYER FOR THIS RITUAL', true); return; }
+  const next = [...(target.effects || []), ...action.steps.map((step, index) => ({
     id: 'fx_' + Date.now().toString(36) + '_' + index,
     filter: step.filter,
     params: { ...defaultParams(step.filter), ...(step.params || {}) },
@@ -794,7 +796,8 @@ function applyRitual(app, action) {
     paramLocks: step.paramLocks || {},
     mix: step.mix == null ? 1 : step.mix,
   }))];
-  D.replaceEffects(next, 'Ritual: ' + action.name, D.signalSeed);
+  if (target === D) D.replaceEffects(next, 'Ritual: ' + action.name, D.signalSeed);
+  else D.replaceLayerEffects(target, next, 'Ritual: ' + action.name, target.signalSeed);
   app.requestRender();
   toast('RITUAL PATCHED IN: ' + action.name);
 }
@@ -2106,7 +2109,7 @@ function buildActionsPanel(app, host) {
     }, [{ label: 'Cancel' }, { label: 'Save', primary: true, value: c => c.input.value.trim() || 'MY DAMAGE' }]);
     if (!name) return;
     const actions = listActions();
-    actions.push({ id: 'rack_' + Date.now(), name: name.toUpperCase(), seed: T.signalSeed >>> 0, steps: clone(T.effects).map(x => ({ filter: x.filter, params: x.params, enabled: x.enabled, locked: x.locked, paramLocks: x.paramLocks, mix: x.mix })) });
+    actions.push({ id: 'rack_' + Date.now(), name: name.toUpperCase(), scope: scopeSel.value, seed: T.signalSeed >>> 0, steps: clone(T.effects).map(x => ({ filter: x.filter, params: x.params, enabled: x.enabled, locked: x.locked, paramLocks: x.paramLocks, mix: x.mix })) });
     saveActions(actions); refresh(); toast('RECIPE ARCHIVED: ' + name.toUpperCase());
   });
   shareBtn.addEventListener('click', async () => {
@@ -2301,7 +2304,7 @@ function buildActionsPanel(app, host) {
       ]);
       if (res) {
         const a = listActions();
-        a.push({ id: 'u' + Date.now(), name: res.toUpperCase(), steps });
+        a.push({ id: 'u' + Date.now(), name: res.toUpperCase(), scope: scopeSel.value, steps });
         saveActions(a);
         refresh();
         toast('RITUAL SAVED');

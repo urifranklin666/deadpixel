@@ -1,11 +1,9 @@
 {
-  "version": "2.29.0",
-  "build": "e474baf",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.29.0",
+  "version": "2.30.0",
+  "build": "f1b2d05",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.30.0",
   "notes": [
-    "Layer archive export now offers PNG, JPEG, WebP, flattened PSD, and TIFF from one format selector. Masks are applied to every file; JPEG layers composite on white, and the other formats keep alpha.",
-    "Exporters declare layerExport in the registry, so the layer dialog and encoder use the same manifests as the single-image export path.",
-    "The dialog exposes the quality slider only for formats that use it.",
-    "Browser coverage opens the TIFF archive and checks every entry name and the TIFF header."
+    "Recorded rituals remember whether they were captured against the document or the active layer. Running one from the command deck appends its chain to the matching Signal Rack.",
+    "Older rituals without a scope keep applying to the document."
   ]
 }

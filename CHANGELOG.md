@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.30.0
+
+### Changed
+
+- Recorded rituals remember whether they were captured against the document or the active layer. Running one from the command deck appends its chain to the matching Signal Rack.
+- Older rituals without a scope keep applying to the document.
+
 ## 2.29.0
 
 ### Added

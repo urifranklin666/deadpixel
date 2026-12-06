@@ -1937,6 +1937,20 @@ test('saved rituals appear in the command deck and patch the document rack', asy
   await expect.poll(() => page.evaluate(() => window.deadpixel.doc.effects.map((effect) => effect.filter))).toEqual(['invert']);
 });
 
+test('layer-scoped rituals patch the active layer rack', async ({ page }) => {
+  await page.evaluate(() => {
+    window.deadpixel.newDoc(8, 8, { name: 'LAYER RITUAL', bg: '#050505' });
+    localStorage.setItem('deadpixel.actions', JSON.stringify([
+      { id: 'l1', name: 'LAYER INVERT', scope: 'layer', steps: [{ filter: 'invert', params: {} }] },
+    ]));
+  });
+  await page.keyboard.press('Control+k');
+  await page.locator('#palette-input').fill('LAYER INVERT');
+  await page.locator('.palette-item').first().click();
+  await expect.poll(() => page.evaluate(() => window.deadpixel.doc.activeLayer.effects.map((effect) => effect.filter))).toEqual(['invert']);
+  expect(await page.evaluate(() => window.deadpixel.doc.effects.length)).toBe(0);
+});
+
 test('the deck disables undo until history exists', async ({ page }) => {
   await page.evaluate(() => window.deadpixel.newDoc(16, 16, { name: 'HISTORY', bg: '#050505' }));
   await page.keyboard.press('Control+k');
