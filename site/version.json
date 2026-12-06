@@ -1,11 +1,9 @@
 {
-  "version": "2.22.0",
-  "build": "6e969c1",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.22.0",
+  "version": "2.23.0",
+  "build": "c5e9879",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.23.0",
   "notes": [
-    "Saved filter rituals appear in the command deck under ACTION. Running one appends its filter chain to the document Signal Rack as a single undo step.",
-    "site/js/actions.js owns the ritual store: malformed records are dropped, duplicates are replaced, private-mode or quota failures are ignored, and the list is capped.",
-    "The command deck rebuilds its catalog each time it opens, so newly saved or deleted rituals appear without reloading.",
-    "The Signal panel reads and writes the same validated ritual store."
+    "PSD export now writes PackBits RLE image data instead of raw pixels. Flattened exports and per-layer channels both compress, so flat or masked areas shrink substantially without changing what Photoshop or the DEADPIXEL reader sees.",
+    "The PSD writer shares the row packer with layered channel export; unit coverage checks the round trip and that a flat-color image is much smaller than its raw payload."
   ]
 }

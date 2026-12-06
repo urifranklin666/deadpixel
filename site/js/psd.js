@@ -435,8 +435,58 @@ export function parsePsdLayers(input) {
   return { width, height, depth, mode, layers: root };
 }
 
-/* Write a flattened 8-bit RGBA PSD (version 1, raw image data).
+/* Write a flattened 8-bit RGBA PSD (version 1, PackBits RLE image data).
    Input data is RGBA in the same layout as ImageData. */
+function packBitsRow(row) {
+  const out = [];
+  let index = 0;
+  while (index < row.length) {
+    let run = 1;
+    while (index + run < row.length && row[index + run] === row[index] && run < 128) run++;
+    if (run >= 3) {
+      out.push(257 - run, row[index]);
+      index += run;
+      continue;
+    }
+    let literal = 0;
+    while (index + literal < row.length && literal < 128) {
+      let nextRun = 1;
+      while (index + literal + nextRun < row.length && row[index + literal + nextRun] === row[index + literal] && nextRun < 128) nextRun++;
+      if (nextRun >= 3) break;
+      literal++;
+    }
+    if (!literal) {
+      out.push(257 - run, row[index]);
+      index += run;
+      continue;
+    }
+    out.push(literal - 1);
+    for (let k = 0; k < literal; k++) out.push(row[index + k]);
+    index += literal;
+  }
+  return Uint8Array.from(out);
+}
+
+function encodePlane(plane, width, height) {
+  const counts = new Uint8Array(height * 2);
+  const rows = [];
+  let total = 0;
+  for (let row = 0; row < height; row++) {
+    const packed = packBitsRow(plane.subarray(row * width, (row + 1) * width));
+    counts[row * 2] = packed.length >> 8;
+    counts[row * 2 + 1] = packed.length & 0xff;
+    rows.push(packed);
+    total += packed.length;
+  }
+  const out = new Uint8Array(2 + counts.length + total);
+  const view = new DataView(out.buffer);
+  view.setUint16(0, 1); // RLE
+  out.set(counts, 2);
+  let at = 2 + counts.length;
+  for (const packed of rows) { out.set(packed, at); at += packed.length; }
+  return out;
+}
+
 export function encodePsd({ width, height, data }) {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 ||
       width > MAX_DIMENSION || height > MAX_DIMENSION || width * height > MAX_PIXELS) {
@@ -447,7 +497,22 @@ export function encodePsd({ width, height, data }) {
   const sections = 12;
   const compression = 2;
   const planeSize = width * height;
-  const out = new Uint8Array(headerSize + sections + compression + planeSize * 4);
+  const rows = [];
+  const counts = new Uint8Array(4 * height * 2);
+  let payload = 0;
+  for (let channel = 0; channel < 4; channel++) {
+    const plane = new Uint8Array(planeSize);
+    for (let pixel = 0; pixel < planeSize; pixel++) plane[pixel] = data[pixel * 4 + channel];
+    for (let row = 0; row < height; row++) {
+      const packed = packBitsRow(plane.subarray(row * width, (row + 1) * width));
+      const at = (channel * height + row) * 2;
+      counts[at] = packed.length >> 8;
+      counts[at + 1] = packed.length & 0xff;
+      rows.push(packed);
+      payload += packed.length;
+    }
+  }
+  const out = new Uint8Array(headerSize + sections + compression + counts.length + payload);
   out.set([0x38, 0x42, 0x50, 0x53], 0);
   const view = new DataView(out.buffer);
   view.setUint16(4, 1);            // version
@@ -457,14 +522,11 @@ export function encodePsd({ width, height, data }) {
   view.setUint16(22, 8);           // depth
   view.setUint16(24, 3);           // RGB
   let offset = headerSize + sections;
-  view.setUint16(offset, 0);       // raw compression
+  view.setUint16(offset, 1);       // RLE compression
   offset += compression;
-  for (let channel = 0; channel < 4; channel++) {
-    for (let pixel = 0; pixel < planeSize; pixel++) {
-      out[offset + pixel] = data[pixel * 4 + channel];
-    }
-    offset += planeSize;
-  }
+  out.set(counts, offset);
+  offset += counts.length;
+  for (const packed of rows) { out.set(packed, offset); offset += packed.length; }
   return out;
 }
 
@@ -565,15 +627,14 @@ export function encodeLayeredPsd(doc) {
     let mask = null;
     if (node && !group && node.ctx) {
       const planes = planesFor(node.ctx.canvas);
-      channels.push({ id: 0, data: concatBytes([u16Bytes(0), planes[0]]) });
-      channels.push({ id: 1, data: concatBytes([u16Bytes(0), planes[1]]) });
-      channels.push({ id: 2, data: concatBytes([u16Bytes(0), planes[2]]) });
-      channels.push({ id: -1, data: concatBytes([u16Bytes(0), planes[3]]) });
+      channels.push({ id: 0, data: encodePlane(planes[0], width, height) });
+      channels.push({ id: 1, data: encodePlane(planes[1], width, height) });
+      channels.push({ id: 2, data: encodePlane(planes[2], width, height) });
+      channels.push({ id: -1, data: encodePlane(planes[3], width, height) });
     }
     if (node?.mask) {
       const planes = planesFor(node.mask);
-      const alpha = planes[3];
-      channels.push({ id: -2, data: concatBytes([u16Bytes(0), alpha]) });
+      channels.push({ id: -2, data: encodePlane(planes[3], width, height) });
       mask = { flags: node.maskEnabled === false ? 2 : 0 };
     }
     const channelTable = new Uint8Array(2 + channels.length * 6);

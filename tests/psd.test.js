@@ -70,6 +70,19 @@ test('unsupported or malformed PSD files fail loudly', () => {
   assert.throws(() => parsePsd(truncated), /truncated|invalid/);
 });
 
+test('encoded PSD uses RLE and shrinks flat rows', () => {
+  const width = 64, height = 64;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let pixel = 0; pixel < width * height; pixel++) {
+    data[pixel * 4] = 255;
+    data[pixel * 4 + 3] = 255;
+  }
+  const bytes = encodePsd({ width, height, data });
+  const raw = 26 + 12 + 2 + width * height * 4;
+  assert.ok(bytes.length < raw / 4, `${bytes.length} should be much smaller than ${raw}`);
+  assert.deepEqual([...parsePsd(bytes).data.slice(0, 4)], [255, 0, 0, 255]);
+});
+
 test('encoded PSD round-trips through the parser', () => {
   const width = 3, height = 2;
   const data = new Uint8ClampedArray([

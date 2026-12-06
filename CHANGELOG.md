@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.23.0
+
+### Changed
+
+- PSD export now writes PackBits RLE image data instead of raw pixels. Flattened exports and per-layer channels both compress, so flat or masked areas shrink substantially without changing what Photoshop or the DEADPIXEL reader sees.
+
+### Internal
+
+- The PSD writer shares the row packer with layered channel export; unit coverage checks the round trip and that a flat-color image is much smaller than its raw payload.
+
 ## 2.22.0
 
 ### Added
