@@ -18,6 +18,9 @@ test('exporters register with unique ids, extensions, and encoders', () => {
   assert.equal(exporterRegistry.get('pdf').extension, 'pdf');
   assert.equal(exporterRegistry.get('tiff').extension, 'tif');
   assert.equal(exporterRegistry.get('psd-layered').scale, false);
+  assert.equal(exporterRegistry.get('png').layerExport, true);
+  assert.equal(exporterRegistry.get('tiff').layerExport, true);
+  assert.equal(exporterRegistry.get('pdf').layerExport, undefined);
   assert.equal(exporterRegistry.get('missing'), null);
 });
 

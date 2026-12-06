@@ -1224,6 +1224,35 @@ test('layer export zips visible leaves and selection export crops to bounds', as
   expect(pngBytes.readUInt32BE(20)).toBe(7);
 });
 
+test('layer export writes a TIFF archive', async ({ page }) => {
+  await page.evaluate(() => {
+    const app = window.deadpixel;
+    app.newDoc(6, 4, { name: 'TIFF LAYERS', bg: '#102030' });
+    const layer = app.doc.addLayer();
+    layer.name = 'INK';
+    layer.ctx.fillStyle = '#ff2233';
+    layer.ctx.fillRect(1, 1, 3, 2);
+    layer.revision++;
+    app.doc.changed();
+  });
+  const downloadPromise = page.waitForEvent('download');
+  await page.evaluate(() => window.deadpixel.cmd['file.export.layers'].run());
+  await page.locator('.dlg-row select').selectOption('tiff');
+  await page.getByRole('button', { name: 'Export ZIP' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.zip$/);
+  const base64 = readFileSync(await download.path()).toString('base64');
+  const result = await page.evaluate(async (encoded) => {
+    const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+    const files = fflate.unzipSync(bytes);
+    const keys = Object.keys(files).sort();
+    return { keys, head: Array.from(files[keys[0]].slice(0, 4)) };
+  }, base64);
+  expect(result.keys.length).toBe(2);
+  expect(result.keys.every((key) => key.endsWith('.tif'))).toBe(true);
+  expect(result.head).toEqual([0x49, 0x49, 42, 0]);
+});
+
 test('selection export works for non-PNG registry formats', async ({ page }) => {
   await page.evaluate(async () => {
     const { Selection } = await import('/js/engine.js');

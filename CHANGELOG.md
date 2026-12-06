@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.29.0
+
+### Added
+
+- Layer archive export now offers PNG, JPEG, WebP, flattened PSD, and TIFF from one format selector. Masks are applied to every file; JPEG layers composite on white, and the other formats keep alpha.
+- Exporters declare `layerExport` in the registry, so the layer dialog and encoder use the same manifests as the single-image export path.
+- The dialog exposes the quality slider only for formats that use it.
+
+### Internal
+
+- Browser coverage opens the TIFF archive and checks every entry name and the TIFF header.
+
 ## 2.28.0
 
 ### Changed

@@ -455,10 +455,32 @@ export function exportDoc(doc, format = 'png', quality = .92, rect = null, scale
   return new Promise((resolve) => canvas.toBlob(resolve, mime, quality));
 }
 
-/* Every visible raster/text leaf as its own PNG in a zip. Blend mode, opacity,
-   clipping, and document-level effects are not baked; use Export PNG for the
-   composited result. */
-export async function exportLayersZip(doc, { visibleOnly = true } = {}) {
+/* Encode one canvas in a registry format. JPEG composites on white; PNG,
+   WebP, TIFF, and PSD keep alpha. */
+export async function encodeCanvasAsync(canvas, format = 'png', quality = .92) {
+  const exporter = exporterRegistry.get(format);
+  if (!exporter?.layerExport) throw new Error('UNSUPPORTED LAYER EXPORT FORMAT');
+  if (format === 'png' || format === 'jpeg' || format === 'webp') {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Could not encode layer image')), exporter.mime, quality);
+    });
+  }
+  const data = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height).data;
+  if (format === 'tiff') {
+    return new Blob([encodeTiff({ width: canvas.width, height: canvas.height, data })], { type: exporter.mime });
+  }
+  if (format === 'psd') {
+    return new Blob([encodePsd({ width: canvas.width, height: canvas.height, data })], { type: exporter.mime });
+  }
+  throw new Error('UNSUPPORTED LAYER EXPORT FORMAT');
+}
+
+/* Every visible raster/text leaf as its own file in a zip. Blend mode,
+   opacity, clipping, and document-level effects are not baked; use Export PNG
+   for the composited result. */
+export async function exportLayersZip(doc, { visibleOnly = true, format = 'png', quality = .92 } = {}) {
+  const exporter = exporterRegistry.get(format);
+  if (!exporter?.layerExport) throw new Error('UNSUPPORTED LAYER EXPORT FORMAT');
   const leaves = flattenLayers(doc.layers).filter((layer) =>
     layer.type !== 'group' && layer.type !== 'adjust' && (!visibleOnly || layer.visible));
   if (!leaves.length) throw new Error('NO EXPORTABLE LAYERS');
@@ -467,6 +489,7 @@ export async function exportLayersZip(doc, { visibleOnly = true } = {}) {
   for (const [index, layer] of leaves.entries()) {
     const canvas = makeCanvas(doc.width, doc.height);
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (format === 'jpeg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, doc.width, doc.height); }
     ctx.drawImage(layer.canvas, 0, 0);
     if (layer.mask && layer.maskEnabled) {
       ctx.globalCompositeOperation = 'destination-in';
@@ -478,7 +501,9 @@ export async function exportLayersZip(doc, { visibleOnly = true } = {}) {
     let name = base, suffix = 2;
     while (used.has(name)) name = base + '-' + (suffix++);
     used.add(name);
-    files[String(index + 1).padStart(2, '0') + '-' + name + '.png'] = await canvasToPngBytesAsync(canvas);
+    const blob = await encodeCanvasAsync(canvas, format, quality);
+    files[String(index + 1).padStart(2, '0') + '-' + name + '.' + exporter.extension] =
+      new Uint8Array(await blob.arrayBuffer());
   }
   const zipped = await zipFilesAsync(files);
   return new Blob([zipped], { type: 'application/zip' });
@@ -774,22 +799,22 @@ export async function clearAutosave() {
    picker filters from the same list. */
 exporterRegistry.register({
   id: 'png', name: 'PNG', commandLabel: 'Export PNG', key: 'Ctrl+Shift+E',
-  extension: 'png', mime: 'image/png', quality: false, note: 'flattened',
+  extension: 'png', mime: 'image/png', quality: false, layerExport: true, note: 'flattened',
   encode: (doc, { quality, rect, scale }) => exportDoc(doc, 'png', quality, rect, scale),
 });
 exporterRegistry.register({
   id: 'jpeg', name: 'JPEG', commandLabel: 'Export JPEG',
-  extension: 'jpg', mime: 'image/jpeg', quality: true, note: 'flattened on white',
+  extension: 'jpg', mime: 'image/jpeg', quality: true, layerExport: true, note: 'flattened on white',
   encode: (doc, { quality, rect, scale }) => exportDoc(doc, 'jpeg', quality, rect, scale),
 });
 exporterRegistry.register({
   id: 'webp', name: 'WebP', commandLabel: 'Export WebP',
-  extension: 'webp', mime: 'image/webp', quality: true, note: 'flattened',
+  extension: 'webp', mime: 'image/webp', quality: true, layerExport: true, note: 'flattened',
   encode: (doc, { quality, rect, scale }) => exportDoc(doc, 'webp', quality, rect, scale),
 });
 exporterRegistry.register({
   id: 'psd', name: 'PSD', commandLabel: 'Export PSD',
-  extension: 'psd', mime: 'image/vnd.adobe.photoshop', quality: false,
+  extension: 'psd', mime: 'image/vnd.adobe.photoshop', quality: false, layerExport: true,
   note: 'flattened 8-bit RGBA composite',
   encode: (doc, { quality, rect, scale }) => exportDoc(doc, 'psd', quality, rect, scale),
 });
@@ -806,7 +831,7 @@ exporterRegistry.register({
 });
 exporterRegistry.register({
   id: 'tiff', name: 'TIFF', commandLabel: 'Export TIFF',
-  extension: 'tif', mime: 'image/tiff', quality: false, note: 'flattened 8-bit RGBA',
+  extension: 'tif', mime: 'image/tiff', quality: false, layerExport: true, note: 'flattened 8-bit RGBA',
   encode: (doc, { quality, rect, scale }) => exportDoc(doc, 'tiff', quality, rect, scale),
 });
 

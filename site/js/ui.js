@@ -385,23 +385,49 @@ async function exportDialog(app, format, rect = null) {
 async function exportLayersDialog(app) {
   const D = app.doc;
   const leaves = D.flatLayers.filter(l => l.type !== 'group' && l.type !== 'adjust' && l.visible);
+  const formats = exporterRegistry.items.filter(exporter => exporter.layerExport);
   const res = await dialog('EXPORT LAYERS', (body) => {
     const name = el('input'); name.type = 'text';
     name.value = (D.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'deadpixel') + '-layers';
     body.appendChild(row('Archive', name));
-    body.appendChild(el('div', 'dlg-note',
-      `${leaves.length} visible layer${leaves.length === 1 ? '' : 's'} as individual PNGs inside a zip.<br>` +
-      'Blend modes, opacity, clipping, and document effects are not baked — use Export PNG for the composited frame.'));
-    return { name };
+    const format = el('select');
+    for (const exporter of formats) {
+      const option = el('option', null, exporter.name);
+      option.value = exporter.id;
+      format.appendChild(option);
+    }
+    body.appendChild(row('Format', format));
+    const q = el('input'); q.type = 'range'; q.min = 10; q.max = 100; q.value = 92; q.className = 'grow';
+    const qv = el('span', 'opt-val', '92');
+    q.addEventListener('input', () => { qv.textContent = q.value; });
+    const qbox = el('div', 'grow');
+    qbox.append(q, qv);
+    const qualityRow = row('Quality', qbox);
+    body.appendChild(qualityRow);
+    const note = el('div', 'dlg-note');
+    const update = () => {
+      const exporter = formats.find(entry => entry.id === format.value) || formats[0];
+      qualityRow.hidden = !exporter?.quality;
+      note.innerHTML = `${leaves.length} visible layer${leaves.length === 1 ? '' : 's'} as individual ${exporter?.name || 'image'} files inside a zip.<br>` +
+        'Blend modes, opacity, clipping, and document effects are not baked — use Export PNG for the composited frame.';
+    };
+    format.addEventListener('change', update);
+    update();
+    body.appendChild(note);
+    return { name, format, q };
   }, [
     { label: 'Cancel' },
-    { label: 'Export ZIP', primary: true, value: (c) => ({ name: c.name.value || 'deadpixel-layers' }) },
+    { label: 'Export ZIP', primary: true, value: (c) => ({
+      name: c.name.value || 'deadpixel-layers',
+      format: c.format.value,
+      q: parseInt(c.q.value) / 100,
+    }) },
   ]);
   if (!res) return;
   try {
-    const blob = await exportLayersZip(D);
+    const blob = await exportLayersZip(D, { format: res.format, quality: res.q });
     downloadBlob(blob, res.name + '.zip');
-    toast('EXPORTED ' + leaves.length + ' LAYER' + (leaves.length === 1 ? '' : 'S'));
+    toast('EXPORTED ' + leaves.length + ' ' + res.format.toUpperCase() + ' LAYER' + (leaves.length === 1 ? '' : 'S'));
   } catch (error) {
     toast(error?.message || 'LAYER EXPORT FAILED', true);
   }
