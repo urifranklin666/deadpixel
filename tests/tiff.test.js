@@ -115,6 +115,25 @@ test('encoded TIFF round-trips through the parser', () => {
   assert.deepEqual([...parsed.data], [...data]);
 });
 
+test('tiled TIFF decodes chunky, planar, PackBits, and LZW tiles with edge padding', () => {
+  const width = 5, height = 3;
+  const planes = [
+    Uint8Array.from({ length: width * height }, (_, i) => (i * 17) & 0xff),
+    Uint8Array.from({ length: width * height }, (_, i) => (i * 31 + 5) & 0xff),
+    Uint8Array.from({ length: width * height }, (_, i) => (255 - i * 11) & 0xff),
+  ];
+  const base = parseTiff(makeTiff({ width, height, planes, compression: 1 }));
+  for (const options of [
+    { tileWidth: 2, tileHeight: 2 },
+    { tileWidth: 2, tileHeight: 2, planar: 2 },
+    { tileWidth: 2, tileHeight: 2, compression: 32773 },
+    { tileWidth: 3, tileHeight: 2, compression: 5 },
+  ]) {
+    const parsed = parseTiff(makeTiff({ width, height, planes, compression: 1, ...options }));
+    assert.deepEqual(parsed.data, base.data, JSON.stringify(options));
+  }
+});
+
 test('unsupported TIFF constructs fail with explicit messages', () => {
   const input = rgba();
   assert.throws(() => parseTiff(Buffer.from('nope')), /TIFF/);

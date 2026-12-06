@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.25.0
+
+### Added
+
+- Tiled TIFF import: `TileWidth`, `TileLength`, `TileOffsets`, and `TileByteCounts` are decoded for chunky and planar files, including edge padding. Uncompressed, PackBits, LZW, and DEFLATE tiles work; strips remain the default path.
+
+### Internal
+
+- TIFF fixture generation covers tiles, and unit coverage compares tiled output against the equivalent strip decode for chunky, planar, PackBits, and LZW cases.
+
 ## 2.24.0
 
 ### Added

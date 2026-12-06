@@ -1,10 +1,10 @@
 /* DEADPIXEL TIFF import — the common baseline variants only.
  *
  * Supports classic little/big-endian TIFF, 8/16-bit unsigned samples,
- * chunky or planar strips, RGB, grayscale, and palette photometrics, uncompressed,
- * LZW, DEFLATE (through the vendored fflate), and PackBits compression.
- * Tiles, CMYK/Lab, floating-point samples, and BigTIFF are rejected with an
- * explicit message instead of partially decoding.
+ * chunky or planar strips and tiles, RGB, grayscale, and palette photometrics,
+ * uncompressed, LZW, DEFLATE (through the vendored fflate), and PackBits
+ * compression. CMYK/Lab, floating-point samples, and BigTIFF are rejected with
+ * an explicit message instead of partially decoding.
  */
 
 const MAX_DIMENSION = 32768;
@@ -217,30 +217,43 @@ export function parseTiff(input) {
   const extraSamples = values(338) || [];
   const associatedAlpha = hasAlpha && extraSamples[0] === 1;
 
-  const offsets = values(273);
-  const byteCounts = values(279);
+  const tiled = fields.has(324) || fields.has(325);
+  const offsets = tiled ? values(324) : values(273);
+  const byteCounts = tiled ? values(325) : values(279);
   if (!offsets || !byteCounts) {
-    if (fields.has(324) || fields.has(325)) fail('tiled TIFF files are not supported');
-    fail('TIFF is missing strip offsets or byte counts');
+    fail(tiled ? 'TIFF is missing tile offsets or byte counts' : 'TIFF is missing strip offsets or byte counts');
   }
   if (planar !== 1 && planar !== 2) fail(`TIFF planar configuration ${planar} is not supported`);
-  const stripsPerPlane = Math.ceil(height / rowsPerStrip);
-  const stripCount = planar === 2 ? stripsPerPlane * samples : stripsPerPlane;
-  if (offsets.length < stripCount || byteCounts.length < stripCount) fail('truncated TIFF strip table');
+  let blockCount, tileWidth = 0, tileHeight = 0, tilesAcross = 0;
+  if (tiled) {
+    tileWidth = one(322);
+    tileHeight = one(323);
+    if (!Number.isInteger(tileWidth) || !Number.isInteger(tileHeight) || tileWidth < 1 || tileHeight < 1) {
+      fail('invalid TIFF tile dimensions');
+    }
+    tilesAcross = Math.ceil(width / tileWidth);
+    blockCount = tilesAcross * Math.ceil(height / tileHeight);
+  } else {
+    blockCount = Math.ceil(height / rowsPerStrip);
+  }
+  const totalBlocks = planar === 2 ? blockCount * samples : blockCount;
+  if (offsets.length < totalBlocks || byteCounts.length < totalBlocks) {
+    fail(tiled ? 'truncated TIFF tile table' : 'truncated TIFF strip table');
+  }
 
   const bytesPerSample = bits[0] / 8;
   const planes = Array.from({ length: samples }, () => new Uint8Array(width * height));
-  const decodeStrip = (index, expected) => {
+  const decodeBlock = (index, expected) => {
     const start = offsets[index];
     const length = byteCounts[index];
-    if (start + length > bytes.length) fail('truncated TIFF strip');
+    if (start + length > bytes.length) fail('truncated TIFF block');
     const raw = bytes.subarray(start, start + length);
     let decoded;
     if (compression === 1) decoded = raw;
     else if (compression === 5) decoded = decodeLzw(raw);
     else if (compression === 8 || compression === 32946) decoded = inflate(raw);
     else decoded = decodePackBits(raw);
-    if (decoded.length < expected) fail('truncated TIFF strip data');
+    if (decoded.length < expected) fail('truncated TIFF block data');
     return decoded;
   };
   const sampleAt = (decoded, offset) => bytesPerSample === 2
@@ -249,29 +262,41 @@ export function parseTiff(input) {
 
   if (planar === 2) {
     for (let sample = 0; sample < samples; sample++) {
-      for (let strip = 0; strip < stripsPerPlane; strip++) {
-        const y0 = strip * rowsPerStrip;
-        const rows = Math.min(rowsPerStrip, height - y0);
-        const rowBytes = width * bytesPerSample;
-        const decoded = decodeStrip(sample * stripsPerPlane + strip, rows * rowBytes);
-        for (let row = 0; row < rows; row++) {
-          for (let x = 0; x < width; x++) {
-            planes[sample][(y0 + row) * width + x] = sampleAt(decoded, row * rowBytes + x * bytesPerSample);
+      for (let block = 0; block < blockCount; block++) {
+        const rowBytes = (tiled ? tileWidth : width) * bytesPerSample;
+        const blockRows = tiled ? tileHeight : Math.min(rowsPerStrip, height - block * rowsPerStrip);
+        const expected = rowBytes * blockRows;
+        const decoded = decodeBlock(sample * blockCount + block, expected);
+        const y0 = tiled ? Math.floor(block / tilesAcross) * tileHeight : block * rowsPerStrip;
+        const x0 = tiled ? (block % tilesAcross) * tileWidth : 0;
+        for (let row = 0; row < blockRows; row++) {
+          const y = y0 + row;
+          if (y >= height) break;
+          for (let x = 0; x < rowBytes / bytesPerSample; x++) {
+            const targetX = x0 + x;
+            if (targetX >= width) break;
+            planes[sample][y * width + targetX] = sampleAt(decoded, row * rowBytes + x * bytesPerSample);
           }
         }
       }
     }
   } else {
-    const rowBytes = width * samples * bytesPerSample;
-    for (let strip = 0; strip < stripsPerPlane; strip++) {
-      const y0 = strip * rowsPerStrip;
-      const rows = Math.min(rowsPerStrip, height - y0);
-      const decoded = decodeStrip(strip, rows * rowBytes);
-      for (let row = 0; row < rows; row++) {
-        for (let x = 0; x < width; x++) {
+    const blockWidth = tiled ? tileWidth : width;
+    const rowBytes = blockWidth * samples * bytesPerSample;
+    for (let block = 0; block < blockCount; block++) {
+      const blockRows = tiled ? tileHeight : Math.min(rowsPerStrip, height - block * rowsPerStrip);
+      const decoded = decodeBlock(block, rowBytes * blockRows);
+      const y0 = tiled ? Math.floor(block / tilesAcross) * tileHeight : block * rowsPerStrip;
+      const x0 = tiled ? (block % tilesAcross) * tileWidth : 0;
+      for (let row = 0; row < blockRows; row++) {
+        const y = y0 + row;
+        if (y >= height) break;
+        for (let x = 0; x < blockWidth; x++) {
+          const targetX = x0 + x;
+          if (targetX >= width) break;
           for (let sample = 0; sample < samples; sample++) {
             const at = row * rowBytes + (x * samples + sample) * bytesPerSample;
-            planes[sample][(y0 + row) * width + x] = sampleAt(decoded, at);
+            planes[sample][y * width + targetX] = sampleAt(decoded, at);
           }
         }
       }

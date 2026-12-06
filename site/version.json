@@ -1,10 +1,9 @@
 {
-  "version": "2.24.0",
-  "build": "979bd01",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.24.0",
+  "version": "2.25.0",
+  "build": "0196424",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.25.0",
   "notes": [
-    "The WebGL2 compositor now renders isolated, masked, semi-transparent, and nested groups up to four levels deep using a pooled framebuffer pair. Pass-through groups still render inline against the parent backdrop.",
-    "Group results blend back with their own opacity, mask, clipping, and blend mode; clipping bases can be raster layers or group results.",
-    "Browser parity coverage adds pass-through versus isolated groups and a masked, semi-transparent, nested group case."
+    "Tiled TIFF import: TileWidth, TileLength, TileOffsets, and TileByteCounts are decoded for chunky and planar files, including edge padding. Uncompressed, PackBits, LZW, and DEFLATE tiles work; strips remain the default path.",
+    "TIFF fixture generation covers tiles, and unit coverage compares tiled output against the equivalent strip decode for chunky, planar, PackBits, and LZW cases."
   ]
 }

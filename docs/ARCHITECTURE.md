@@ -20,7 +20,7 @@ network bar.
 | `site/js/main.js` | ~1.1k | app state, viewport, input, boot, autosave timer, service worker |
 | `site/js/pixelops.js` | ~220 | pure selection math (feather, exact grow/contract) |
 | `site/js/psd.js` | ~760 | PSD reader/writer: flattened and layered trees, masks, groups, PackBits RLE |
-| `site/js/tiff.js` | ~420 | TIFF reader/writer: endian, strips, LZW/DEFLATE/PackBits, RGB/gray/palette, alpha |
+| `site/js/tiff.js` | ~450 | TIFF reader/writer: endian, strips/tiles, LZW/DEFLATE/PackBits, RGB/gray/palette, alpha |
 | `site/js/pdf.js` | ~80 | one-page PDF writer with a DCTDecode image XObject |
 | `site/js/*-worker.js` | small | processing, zip, PNG encode workers |
 | `site/js/actions.js` | ~70 | local filter-ritual storage: validation, caps, quota-safe reads/writes |

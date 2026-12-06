@@ -96,13 +96,40 @@ export function makeTiff({
   width, height, planes, depth = 8, little = true, compression = 1,
   photometric = planes.length >= 3 ? 2 : 1, rowsPerStrip = height,
   planar = 1, extraSamples = null, orientation = 1, colorMap = null,
-  widthTagType = TYPE.LONG,
+  widthTagType = TYPE.LONG, tileWidth = 0, tileHeight = 0,
 }) {
   const samples = planes.length;
   const bytesPerSample = depth / 8;
   const stripsPerPlane = Math.ceil(height / rowsPerStrip);
   const strips = [];
-  if (planar === 2) {
+  const tiled = tileWidth > 0 && tileHeight > 0;
+  if (tiled) {
+    const across = Math.ceil(width / tileWidth);
+    const down = Math.ceil(height / tileHeight);
+    const planeCount = planar === 2 ? samples : 1;
+    for (let plane = 0; plane < planeCount; plane++) {
+      for (let tileY = 0; tileY < down; tileY++) {
+        for (let tileX = 0; tileX < across; tileX++) {
+          const raw = [];
+          for (let row = 0; row < tileHeight; row++) {
+            const y = tileY * tileHeight + row;
+            for (let x = 0; x < tileWidth; x++) {
+              const targetX = tileX * tileWidth + x;
+              const inside = y < height && targetX < width;
+              if (planar === 2) {
+                raw.push(...sampleBytes(inside ? planes[plane][y * width + targetX] : 0, depth, little));
+              } else {
+                for (let sample = 0; sample < samples; sample++) {
+                  raw.push(...sampleBytes(inside ? planes[sample][y * width + targetX] : 0, depth, little));
+                }
+              }
+            }
+          }
+          strips.push(compress(Uint8Array.from(raw), compression));
+        }
+      }
+    }
+  } else if (planar === 2) {
     for (let sample = 0; sample < samples; sample++) {
       for (let strip = 0; strip < stripsPerPlane; strip++) {
         const y0 = strip * rowsPerStrip;
@@ -139,11 +166,20 @@ export function makeTiff({
   add(258, TYPE.SHORT, Array(samples).fill(depth));
   add(259, TYPE.SHORT, [compression]);
   add(262, TYPE.SHORT, [photometric]);
-  add(273, TYPE.LONG, new Array(strips.length).fill(0)); // patched below
+  if (tiled) {
+    add(322, TYPE.LONG, [tileWidth]);
+    add(323, TYPE.LONG, [tileHeight]);
+    add(324, TYPE.LONG, new Array(strips.length).fill(0)); // patched below
+    add(325, TYPE.LONG, strips.map((strip) => strip.length));
+  } else {
+    add(273, TYPE.LONG, new Array(strips.length).fill(0)); // patched below
+  }
   add(274, TYPE.SHORT, [orientation]);
   add(277, TYPE.SHORT, [samples]);
-  add(278, TYPE.LONG, [rowsPerStrip]);
-  add(279, TYPE.LONG, strips.map((strip) => strip.length));
+  if (!tiled) {
+    add(278, TYPE.LONG, [rowsPerStrip]);
+    add(279, TYPE.LONG, strips.map((strip) => strip.length));
+  }
   add(284, TYPE.SHORT, [planar]);
   if (extraSamples) add(338, TYPE.SHORT, extraSamples);
   if (colorMap) add(320, TYPE.SHORT, colorMap);
@@ -163,11 +199,11 @@ export function makeTiff({
       extraOffset += bytes;
     }
   }
-  const stripStart = (extraOffset + 3) & ~3;
-  let cursor = stripStart;
+  const dataStart = (extraOffset + 3) & ~3;
+  let cursor = dataStart;
   const offsets = strips.map((strip) => { const at = cursor; cursor += strip.length; return at; });
-  const stripOffsetsTag = tags.find((entry) => entry.tag === 273);
-  stripOffsetsTag.values = offsets;
+  const offsetTag = tags.find((entry) => entry.tag === (tiled ? 324 : 273));
+  offsetTag.values = offsets;
 
   const total = cursor;
   const out = Buffer.alloc(total);
@@ -201,7 +237,7 @@ export function makeTiff({
     if (entry.type === TYPE.SHORT) entry.values.forEach((value, index) => u16(value, at + index * 2));
     else entry.values.forEach((value, index) => u32(value, at + index * 4));
   }
-  let at = stripStart;
+  let at = dataStart;
   for (const strip of strips) { Buffer.from(strip).copy(out, at); at += strip.length; }
   return out;
 }
