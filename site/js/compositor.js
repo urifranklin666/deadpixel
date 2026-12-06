@@ -1,5 +1,5 @@
 import { makeCanvas, copyCanvas } from './canvas.js';
-import { GLCompositor, gpuEligible, gpuRequested } from './gl-compositor.js';
+import { GLCompositor, gpuEligible, gpuPolicy } from './gl-compositor.js';
 
 let adjustmentFilters = [];
 export function setAdjustFilters(filters) { adjustmentFilters = filters || []; }
@@ -82,7 +82,10 @@ export class Compositor {
     if (this.#gpuMode === false) return false;
     if (!gpuEligible(this.doc)) return false;
     if (this.#gpuMode === true) return true;
-    return gpuRequested();
+    const policy = gpuPolicy();
+    if (policy === 'off') return false;
+    if (policy === 'on') return true;
+    return this.doc.width * this.doc.height >= 4_000_000 && GLCompositor.hardwareAccelerated();
   }
 
   #composeGPU() {

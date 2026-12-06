@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.28.0
+
+### Changed
+
+- The GPU compositor is now `auto` until the operator chooses otherwise: documents at or above 4 megapixels use it when WebGL2 reports a hardware renderer. Software renderers such as SwiftShader, smaller documents, and unsupported trees stay on Canvas2D.
+- `VIEW ▸ Toggle GPU Compositor`, `deadpixel.gpu=on/off`, and `?gpu=1/0` still override the automatic choice.
+
 ## 2.27.0
 
 ### Added

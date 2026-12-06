@@ -1,10 +1,9 @@
 {
-  "version": "2.27.0",
-  "build": "7a5373d",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.27.0",
+  "version": "2.28.0",
+  "build": "d021548",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.28.0",
   "notes": [
-    "Export Selection now covers every registry format: PNG, JPEG, WebP, flattened PSD, PDF, and TIFF. FILE ▸ EXPORT SELECTION lists the available formats, and each command carries the same NEEDS A SELECTION precondition as the existing PNG action.",
-    "Layered PSD is intentionally absent from the selection submenu because it writes the editable tree, not a crop.",
-    "Selection exporters are generated from exporterRegistry, so a new raster exporter gains the crop command automatically."
+    "The GPU compositor is now auto until the operator chooses otherwise: documents at or above 4 megapixels use it when WebGL2 reports a hardware renderer. Software renderers such as SwiftShader, smaller documents, and unsupported trees stay on Canvas2D.",
+    "VIEW ▸ Toggle GPU Compositor, deadpixel.gpu=on/off, and ?gpu=1/0 still override the automatic choice."
   ]
 }

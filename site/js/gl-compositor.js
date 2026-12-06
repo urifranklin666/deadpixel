@@ -29,11 +29,18 @@ function queryFlag() {
   } catch (_) { return null; }
 }
 
-export function gpuRequested() {
+export function gpuPolicy() {
   const query = queryFlag();
-  if (query === '0') return false;
-  if (query === '1') return true;
-  return storageFlag() === 'on';
+  if (query === '0') return 'off';
+  if (query === '1') return 'on';
+  const stored = storageFlag();
+  if (stored === 'on') return 'on';
+  if (stored === 'off') return 'off';
+  return 'auto';
+}
+
+export function gpuRequested() {
+  return gpuPolicy() === 'on';
 }
 
 const MAX_GPU_DEPTH = 4;
@@ -64,7 +71,11 @@ export function gpuEligible(doc) {
 }
 
 export function shouldUseGPU(doc) {
-  return gpuEligible(doc) && gpuRequested();
+  if (!gpuEligible(doc)) return false;
+  const policy = gpuPolicy();
+  if (policy === 'off') return false;
+  if (policy === 'on') return true;
+  return doc.width * doc.height >= 4_000_000 && GLCompositor.hardwareAccelerated();
 }
 
 const VERTEX = `#version 300 es
@@ -181,6 +192,7 @@ void main() {
 
 export class GLCompositor {
   static #available = null;
+  static #hardware = null;
 
   static available() {
     if (GLCompositor.#available != null) return GLCompositor.#available;
@@ -193,6 +205,22 @@ export class GLCompositor {
       GLCompositor.#available = false;
     }
     return GLCompositor.#available;
+  }
+
+  static hardwareAccelerated() {
+    if (GLCompositor.#hardware != null) return GLCompositor.#hardware;
+    try {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl2', { alpha: true, antialias: false });
+      if (!gl) { GLCompositor.#hardware = false; return false; }
+      const debug = gl.getExtension('WEBGL_debug_renderer_info');
+      const renderer = String(debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+      GLCompositor.#hardware = !/swiftshader|llvmpipe|software|basic render/i.test(renderer);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch (_) {
+      GLCompositor.#hardware = false;
+    }
+    return GLCompositor.#hardware;
   }
 
   constructor() {

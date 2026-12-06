@@ -53,9 +53,11 @@ Full-resolution work runs synchronously before save/export.
 layer masks, clipping, and groups up to four levels deep. Adjustment layers and
 rack effects keep Canvas2D. Pass-through groups render inline; isolated groups
 render into a pooled framebuffer pair and blend back with their own opacity,
-mask, clipping, and blend mode. The GPU canvas is copied into the 2D frame. It
-is off by default (`VIEW ▸ Toggle GPU Compositor`, `deadpixel.gpu`, `?gpu=1` or
-`?gpu=0`); every unsupported document and every context loss stays on Canvas2D.
+mask, clipping, and blend mode. The GPU canvas is copied into the 2D frame. The
+policy is `auto` until toggled: 4-megapixel-and-up documents use it when WebGL2
+reports a hardware renderer; software renderers and unsupported documents stay
+on Canvas2D. `VIEW ▸ Toggle GPU Compositor`, `deadpixel.gpu`, and `?gpu=1/0`
+override the choice.
 
 ## History
 

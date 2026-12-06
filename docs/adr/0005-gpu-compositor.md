@@ -32,8 +32,10 @@ documents, layer masks, clipping, and groups up to four levels deep:
 revision-keyed textures, one shader pass per layer with every `BLEND_MODES`
 mode, pooled group framebuffers, and a Canvas2D fallback. Pass-through groups
 render inline; isolated groups render to a pair and blend back with their own
-opacity, mask, clipping, and blend mode. The path is opt-in through
-`VIEW ▸ Toggle GPU Compositor`, `deadpixel.gpu`, or `?gpu=1`/`?gpu=0`.
+opacity, mask, clipping, and blend mode. The policy is automatic for
+4-megapixel-and-up documents on hardware-accelerated WebGL2; explicit
+`VIEW ▸ Toggle GPU Compositor`, `deadpixel.gpu`, or `?gpu=1`/`?gpu=0`
+overrides it.
 
 Adjustment layers and dirty tiles still use Canvas2D. Context loss disables the
 GPU path for the session and recomposes on the next frame.
