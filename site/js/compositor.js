@@ -12,6 +12,24 @@ export function adjustDefaults(filterId) {
 const visible = layer => layer.visible && layer.opacity > 0;
 const blendMode = layer => layer.blend === 'pass-through' ? 'source-over' : layer.blend;
 
+function unionRect(a, b) {
+  if (!a) return { ...b };
+  if (!b) return { ...a };
+  const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y);
+  const x1 = Math.max(a.x + a.w, b.x + b.w), y1 = Math.max(a.y + a.h, b.y + b.h);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+function normalizeRect(rect, width, height) {
+  if (!rect) return null;
+  const x = Math.max(0, Math.floor(rect.x));
+  const y = Math.max(0, Math.floor(rect.y));
+  const x1 = Math.min(width, Math.ceil(rect.x + rect.w));
+  const y1 = Math.min(height, Math.ceil(rect.y + rect.h));
+  if (x1 <= x || y1 <= y) return null;
+  return { x, y, w: x1 - x, h: y1 - y };
+}
+
 function blend(ctx, canvas, layer) {
   ctx.save();
   ctx.globalAlpha = layer.opacity;
@@ -53,6 +71,7 @@ export class Compositor {
   #gpu = null;
   #gpuMode = null;
   #gpuFailed = false;
+  #dirty = null;
 
   constructor(doc) {
     this.doc = doc;
@@ -94,15 +113,21 @@ export class Compositor {
       try { this.#gpu = new GLCompositor(); }
       catch (_) { this.#gpuFailed = true; return false; }
     }
-    if (!this.#gpu.render(this.doc)) {
+    if (!this.#gpu.render(this.doc, this.#dirty)) {
       this.#gpuFailed = true;
       this.#gpu = null;
       return false;
     }
     const ctx = this.context;
     try {
-      ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-      ctx.drawImage(this.#gpu.canvas, 0, 0);
+      const rect = this.#gpu.lastPartial ? this.#gpu.lastRect : null;
+      if (rect) {
+        ctx.clearRect(rect.x, rect.y, rect.w, rect.h);
+        ctx.drawImage(this.#gpu.canvas, rect.x, rect.y, rect.w, rect.h, rect.x, rect.y, rect.w, rect.h);
+      } else {
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        ctx.drawImage(this.#gpu.canvas, 0, 0);
+      }
     } catch (_) {
       this.#gpuFailed = true;
       this.#gpu = null;
@@ -111,9 +136,21 @@ export class Compositor {
     return true;
   }
 
-  invalidate() {
+  invalidate(dirty = null, structural = false) {
     this.#frameMode = null;
     this.#frameComplete = false;
+    if (!structural && dirty?.rect) {
+      const rect = normalizeRect(dirty.rect, this.doc.width, this.doc.height);
+      if (rect) {
+        this.#dirty = this.#dirty && this.#dirty.layer === dirty.layer && !!this.#dirty.mask === !!dirty.mask
+          ? { ...this.#dirty, rect: unionRect(this.#dirty.rect, rect) }
+          : { ...dirty, rect };
+      } else {
+        this.#dirty = null;
+      }
+    } else {
+      this.#dirty = null;
+    }
     for (const owner of this.#jobs.keys()) this.#finishJob(owner);
   }
 
@@ -131,10 +168,12 @@ export class Compositor {
     }
     if (!preview) this.invalidate();
     if (this.#composeGPU()) {
+      this.#dirty = null;
       this.#frameMode = mode;
       this.#frameComplete = true;
       return this.canvas;
     }
+    this.#dirty = null;
     const ctx = this.context;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const options = { preview, onReady };

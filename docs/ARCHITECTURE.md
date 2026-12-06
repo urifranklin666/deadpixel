@@ -52,14 +52,16 @@ Full-resolution work runs synchronously before save/export.
 
 `gl-compositor.js` is an optional WebGL2 path for raster/text documents,
 layer masks, clipping, groups up to four levels deep, and every built-in
-adjustment filter. Pass-through groups render inline; isolated groups render
-into a pooled framebuffer pair and blend back with their own opacity, mask,
-clipping, and blend mode. Clipped adjustment layers and non-Normal adjustment
-blends fall back to Canvas2D. The GPU canvas is copied into the 2D frame. The
-policy is `auto` until toggled: 4-megapixel-and-up documents use it when WebGL2
-reports a hardware renderer; software renderers and unsupported documents stay
-on Canvas2D. `VIEW ▸ Toggle GPU Compositor`, `deadpixel.gpu`, and `?gpu=1/0`
-override the choice.
+adjustment filter. Brush and mask strokes carry a dirty rectangle: changed
+layer/mask pixels upload through `texSubImage2D`, passes run under a scissor
+test, and only that region is copied back to the 2D frame. Pass-through groups
+render inline; isolated groups render into a pooled framebuffer pair and blend
+back with their own opacity, mask, clipping, and blend mode. Clipped adjustment
+layers and non-Normal adjustment blends fall back to Canvas2D. The GPU canvas is
+copied into the 2D frame. The policy is `auto` until toggled: 4-megapixel-and-up
+documents use it when WebGL2 reports a hardware renderer; software renderers and
+unsupported documents stay on Canvas2D. `VIEW ▸ Toggle GPU Compositor`,
+`deadpixel.gpu`, and `?gpu=1/0` override the choice.
 
 ## History
 

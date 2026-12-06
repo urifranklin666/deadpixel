@@ -417,6 +417,8 @@ export class GLCompositor {
       this.masks = new WeakMap();
       this.white = null;
       this.pairs = [];
+      this.outputPair = null;
+      this.lastFrame = null;
       this.#releaseTargets();
       this.#initProgram();
     });
@@ -424,6 +426,9 @@ export class GLCompositor {
     this.masks = new WeakMap();
     this.white = null;
     this.pairs = [];
+    this.outputPair = null;
+    this.lastFrame = null;
+    this.dirty = null;
     this.width = 0;
     this.height = 0;
     this.#initProgram();
@@ -517,24 +522,39 @@ export class GLCompositor {
   #releaseTargets() {
     const gl = this.gl;
     if (!gl) return;
-    for (const pair of this.pairs || []) {
-      for (const frame of [pair.frameA, pair.frameB]) {
-        if (!frame) continue;
-        gl.deleteTexture(frame.texture);
-        gl.deleteFramebuffer(frame.framebuffer);
-      }
+    const frames = [];
+    if (this.outputPair) frames.push(this.outputPair.frameA, this.outputPair.frameB);
+    for (const pair of this.pairs || []) frames.push(pair.frameA, pair.frameB);
+    for (const frame of frames) {
+      if (!frame) continue;
+      gl.deleteTexture(frame.texture);
+      gl.deleteFramebuffer(frame.framebuffer);
     }
     this.pairs = [];
+    this.outputPair = null;
+    this.lastFrame = null;
+    this.lastPartial = false;
+    this.lastRect = null;
+    this.dirty = null;
     this.width = this.height = 0;
   }
 
   #ensureTargets(width, height) {
-    if (this.pairs.length && this.width === width && this.height === height) return;
+    if (this.outputPair && this.width === width && this.height === height) return;
     this.#releaseTargets();
     this.width = width;
     this.height = height;
     this.canvas.width = width;
     this.canvas.height = height;
+    const a = this.#texture(width, height);
+    const b = this.#texture(width, height);
+    this.outputPair = {
+      frameA: { texture: a, framebuffer: this.#framebuffer(a) },
+      frameB: { texture: b, framebuffer: this.#framebuffer(b) },
+    };
+    this.lastFrame = null;
+    this.lastPartial = false;
+    this.lastRect = null;
   }
 
   #acquirePair() {
@@ -565,6 +585,25 @@ export class GLCompositor {
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
 
+  #subTexture(texture, source, rect, width, height) {
+    const gl = this.gl;
+    const x = Math.max(0, Math.floor(rect.x));
+    const y = Math.max(0, Math.floor(rect.y));
+    const w = Math.min(width, Math.ceil(rect.x + rect.w)) - x;
+    const h = Math.min(height, Math.ceil(rect.y + rect.h)) - y;
+    if (w <= 0 || h <= 0 || w * h >= width * height * 0.75) return false;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d').drawImage(source, -x, -y);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, x, height - y - h, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    return true;
+  }
+
   #layerTexture(layer) {
     const gl = this.gl;
     const width = layer.canvas.width;
@@ -576,6 +615,11 @@ export class GLCompositor {
     if (!entry) {
       entry = { texture: this.#texture(width, height), revision: -1, width: 0, height: 0 };
       this.textures.set(layer, entry);
+    } else if (this.dirty?.layer === layer && !this.dirty.mask && entry.width === width && entry.height === height) {
+      if (this.#subTexture(entry.texture, layer.canvas, this.dirty.rect, width, height)) {
+        entry.revision = layer.revision;
+        return entry.texture;
+      }
     }
     gl.bindTexture(gl.TEXTURE_2D, entry.texture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
@@ -613,6 +657,11 @@ export class GLCompositor {
     if (!entry) {
       entry = { texture: this.#texture(width, height), revision: -1, width: 0, height: 0 };
       this.masks.set(layer, entry);
+    } else if (this.dirty?.layer === layer && this.dirty.mask && entry.width === width && entry.height === height) {
+      if (this.#subTexture(entry.texture, layer.mask, this.dirty.rect, width, height)) {
+        entry.revision = layer.maskRevision;
+        return entry.texture;
+      }
     }
     gl.bindTexture(gl.TEXTURE_2D, entry.texture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
@@ -743,7 +792,7 @@ export class GLCompositor {
 
   /* Render into this.canvas. Returns false when the document cannot be drawn
      by this path; the caller must then use Canvas2D. */
-  render(doc) {
+  render(doc, dirty = null) {
     if (this.lost || !this.gl) return false;
     const gl = this.gl;
     const { width, height } = doc;
@@ -752,28 +801,75 @@ export class GLCompositor {
     try {
       this.#ensureTargets(width, height);
       this.#initProgram();
+      this.dirty = dirty;
+      this.lastPartial = false;
+      this.lastRect = null;
       gl.disable(gl.BLEND);
       gl.useProgram(this.program);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
       gl.enableVertexAttribArray(this.position);
       gl.vertexAttribPointer(this.position, 2, gl.FLOAT, false, 0, 0);
-      const pair = this.#acquirePair();
+      const pair = this.outputPair;
+      const rect = dirty?.rect ? {
+        x: Math.max(0, Math.floor(dirty.rect.x)),
+        y: Math.max(0, Math.floor(dirty.rect.y)),
+        w: Math.min(width, Math.ceil(dirty.rect.x + dirty.rect.w)) - Math.max(0, Math.floor(dirty.rect.x)),
+        h: Math.min(height, Math.ceil(dirty.rect.y + dirty.rect.h)) - Math.max(0, Math.floor(dirty.rect.y)),
+      } : null;
+      const partial = !!(rect && rect.w > 0 && rect.h > 0 && !(rect.w >= width && rect.h >= height)
+        && this.lastFrame && (this.lastFrame === pair.frameA || this.lastFrame === pair.frameB));
+
+      if (partial) {
+        const target = this.lastFrame === pair.frameA ? pair.frameB : pair.frameA;
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(rect.x, height - rect.y - rect.h, rect.w, rect.h);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.lastFrame.framebuffer);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        const state = { backdrop: this.lastFrame, target };
+        if (!this.#renderList(doc.layers || [], state, 0)) {
+          gl.disable(gl.SCISSOR_TEST);
+          this.lastFrame = null;
+          this.dirty = null;
+          return false;
+        }
+        this.dirty = null;
+        const final = state.backdrop;
+        gl.disable(gl.SCISSOR_TEST);
+        if (final !== this.lastFrame) {
+          const sx = rect.x, sy = height - rect.y - rect.h;
+          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, final.framebuffer);
+          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.lastFrame.framebuffer);
+          gl.blitFramebuffer(sx, sy, sx + rect.w, sy + rect.h, sx, sy, sx + rect.w, sy + rect.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        }
+        const sx = rect.x, sy = height - rect.y - rect.h;
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.lastFrame.framebuffer);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+        gl.blitFramebuffer(sx, sy, sx + rect.w, sy + rect.h, sx, sy, sx + rect.w, sy + rect.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        this.lastPartial = true;
+        this.lastRect = { ...rect };
+        return true;
+      }
+
+      gl.disable(gl.SCISSOR_TEST);
       this.#clearPair(pair);
       const state = { backdrop: pair.frameA, target: pair.frameB };
-      if (!this.#renderList(doc.layers || [], state, 0)) {
-        this.#releasePair(pair);
-        return false;
-      }
+      if (!this.#renderList(doc.layers || [], state, 0)) { this.dirty = null; return false; }
+      this.dirty = null;
       const final = state.backdrop;
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, final.framebuffer);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
       gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      this.#releasePair(pair);
+      this.lastFrame = final;
+      this.lastPartial = false;
+      this.lastRect = null;
       return true;
     } catch (error) {
       console.error('DEADPIXEL GPU compositor fell back to Canvas2D', error);
       this.lost = true;
+      this.dirty = null;
       this.#releaseTargets();
       return false;
     }

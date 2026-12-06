@@ -237,6 +237,7 @@ export class Stroke {
     this.leftover = 0;     // spacing carry
     this.rnd = Math.random;
     this._smoothPt = null; // exponential smoothing for shaky lines
+    this.bounds = null;    // dirty rectangle for GPU partial composition
   }
   dab(x, y, pressure = 1) {
     const s = this.s;
@@ -245,6 +246,17 @@ export class Stroke {
     if (s.jitter) {
       const a = this.rnd() * Math.PI * 2, d = this.rnd() * s.jitter * size;
       x += Math.cos(a) * d; y += Math.sin(a) * d;
+    }
+    const left = Math.floor(x - size / 2) - 1;
+    const top = Math.floor(y - size / 2) - 1;
+    const right = Math.ceil(x + size / 2) + 1;
+    const bottom = Math.ceil(y + size / 2) + 1;
+    if (!this.bounds) this.bounds = { x0: left, y0: top, x1: right, y1: bottom };
+    else {
+      this.bounds.x0 = Math.min(this.bounds.x0, left);
+      this.bounds.y0 = Math.min(this.bounds.y0, top);
+      this.bounds.x1 = Math.max(this.bounds.x1, right);
+      this.bounds.y1 = Math.max(this.bounds.y1, bottom);
     }
     const tip = tintedTip(s.tip, size, s.hardness, s.color);
     this.ctx.globalAlpha = flow;
@@ -322,7 +334,7 @@ export class Stroke {
       layer.ctx.globalCompositeOperation = this.s.erase ? 'destination-out' : 'source-over';
       layer.ctx.drawImage(src, 0, 0);
       layer.ctx.restore();
-    });
+    }, { dirty: this.bounds });
   }
 }
 

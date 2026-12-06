@@ -1848,6 +1848,133 @@ test('GPU matches Canvas2D for supported adjustment layers', async ({ page }) =>
   expect(result.diff / result.total).toBeLessThan(0.35);
 });
 
+test('GPU dirty-rect composition matches a full render', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { Doc } = await import('/js/engine.js');
+    const app = window.deadpixel;
+    const D = new Doc(128, 128, { name: 'DIRTY', bg: '#103050' });
+    app.attachDoc(D);
+    const base = D.activeLayer;
+    base.ctx.fillStyle = '#206080';
+    base.ctx.fillRect(0, 0, 128, 128);
+    base.revision++;
+    const ink = D.addLayer(null, 'INK');
+    ink.ctx.fillStyle = '#00ff00';
+    ink.ctx.fillRect(10, 10, 40, 40);
+    ink.revision++;
+    D.addAdjustmentLayer('invert', {});
+    D.changed();
+    D.setGPU(true);
+    D.compose();
+    const rect = { x: 20, y: 20, w: 8, h: 6 };
+    ink.ctx.fillStyle = '#ff0000';
+    ink.ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    ink.revision++;
+    D.changed(false, { layer: ink, rect });
+    D.compose();
+    const partial = D.gpuActive;
+    const gpu = Array.from(D._compoCtx.getImageData(0, 0, 128, 128).data);
+    D.setGPU(false);
+    D.compose();
+    const cpu = Array.from(D._compoCtx.getImageData(0, 0, 128, 128).data);
+    let max = 0;
+    let diff = 0;
+    for (let index = 0; index < gpu.length; index++) {
+      const delta = Math.abs(gpu[index] - cpu[index]);
+      if (delta) diff++;
+      if (delta > max) max = delta;
+    }
+    return { partial, max, diff, total: gpu.length, inside: Array.from(gpu.slice((22 * 128 + 22) * 4, (22 * 128 + 22) * 4 + 4)) };
+  });
+  expect(result.partial).toBe(true);
+  expect(result.max).toBeLessThanOrEqual(2);
+  expect(result.diff / result.total).toBeLessThan(0.35);
+  expect(result.inside).toEqual([0, 255, 255, 255]); // red ink inverted inside the dirty rect
+});
+
+test('GPU dirty-rect composition inside an isolated group matches a full render', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { Doc } = await import('/js/engine.js');
+    const app = window.deadpixel;
+    const D = new Doc(96, 96, { name: 'DIRTY GROUP', bg: '#302010' });
+    app.attachDoc(D);
+    const child = D.addLayer(null, 'CHILD');
+    child.ctx.fillStyle = '#20ff80';
+    child.ctx.fillRect(8, 8, 50, 50);
+    child.revision++;
+    const group = D.groupFromActive();
+    group.name = 'SET';
+    group.opacity = .8;
+    group.blend = 'multiply';
+    D.changed();
+    D.setGPU(true);
+    D.compose();
+    const rect = { x: 20, y: 20, w: 10, h: 10 };
+    child.ctx.fillStyle = '#ff2040';
+    child.ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    child.revision++;
+    D.changed(false, { layer: child, rect });
+    D.compose();
+    const partial = D.gpuActive;
+    const gpu = Array.from(D._compoCtx.getImageData(0, 0, 96, 96).data);
+    D.setGPU(false);
+    D.compose();
+    const cpu = Array.from(D._compoCtx.getImageData(0, 0, 96, 96).data);
+    let max = 0;
+    let diff = 0;
+    for (let index = 0; index < gpu.length; index++) {
+      const delta = Math.abs(gpu[index] - cpu[index]);
+      if (delta) diff++;
+      if (delta > max) max = delta;
+    }
+    return { partial, max, diff, total: gpu.length };
+  });
+  expect(result.partial).toBe(true);
+  expect(result.max).toBeLessThanOrEqual(2);
+  expect(result.diff / result.total).toBeLessThan(0.35);
+});
+
+test('a brush stroke uses dirty-rect GPU composition', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { Doc } = await import('/js/engine.js');
+    const app = window.deadpixel;
+    const D = new Doc(128, 128, { name: 'DIRTY BRUSH', bg: '#102030' });
+    app.attachDoc(D);
+    D.setGPU(true);
+    D.compose();
+    app.setTool('brush');
+    app.brush.preset = 'hard-round';
+    app.brush.size = 22;
+    app.brush.hardness = 100;
+    app.brush.flow = 100;
+    app.brush.opacity = 100;
+    app.color.fg = '#ff2233';
+    const pt = (x, y) => { const [sx, sy] = app.docToScreen(x, y); return { x, y, sx, sy, pressure: 1, e: null }; };
+    app.tool.onDown(app, pt(20, 20));
+    app.tool.onMove(app, pt(40, 30));
+    app.tool.onMove(app, pt(60, 60));
+    app.tool.onUp(app);
+    D.compose();
+    const partial = D.gpuActive;
+    const gpu = Array.from(D._compoCtx.getImageData(0, 0, 128, 128).data);
+    D.setGPU(false);
+    D.compose();
+    const cpu = Array.from(D._compoCtx.getImageData(0, 0, 128, 128).data);
+    let max = 0;
+    let diff = 0;
+    for (let index = 0; index < gpu.length; index++) {
+      const delta = Math.abs(gpu[index] - cpu[index]);
+      if (delta) diff++;
+      if (delta > max) max = delta;
+    }
+    return { partial, max, diff, total: gpu.length, history: D.history.entries.map((entry) => entry.label) };
+  });
+  expect(result.partial).toBe(true);
+  expect(result.max).toBeLessThanOrEqual(2);
+  expect(result.diff / result.total).toBeLessThan(0.35);
+  expect(result.history).toContain('Brush stroke');
+});
+
 test('the GPU command toggles the compositor and persists the choice', async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { Doc } = await import('/js/engine.js');

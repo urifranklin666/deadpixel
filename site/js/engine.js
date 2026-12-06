@@ -599,9 +599,9 @@ export class Doc extends EventTarget {
       ? { ...effect, maskPixels: this.signalMasks.get(effect.maskId) } : effect);
   }
 
-  changed(structural = false) {
+  changed(structural = false, dirty = null) {
     this.dirty = true;
-    this._compositor.invalidate();
+    this._compositor.invalidate(dirty, structural);
     this.dispatchEvent(new CustomEvent('change', { detail: { structural } }));
   }
 
@@ -1004,7 +1004,7 @@ export class Doc extends EventTarget {
   }
 
   /* history entry for painting on a layer mask (used by the brush tools) */
-  withMaskSnapshot(label, layer, fn) {
+  withMaskSnapshot(label, layer, fn, options = {}) {
     if (!layer?.mask) return fn();
     const before = copyCanvas(layer.mask);
     const wasRev = layer.maskRevision;
@@ -1022,7 +1022,7 @@ export class Doc extends EventTarget {
         layer.mask.getContext('2d').drawImage(after, 0, 0);
         layer.maskRevision++; this.changed();
       });
-    this.changed();
+    this.changed(false, options.dirty ? { layer, rect: options.dirty, mask: true } : null);
   }
   async withMaskSnapshotAsync(label, layer, fn) {
     if (!layer?.mask) { if (fn) await fn(layer?.mask?.getContext?.('2d')); return; }
@@ -1045,7 +1045,7 @@ export class Doc extends EventTarget {
   }
 
   /* ---- pixel ops on a layer, history-recorded ---- */
-  withLayerSnapshot(label, layer, fn) {
+  withLayerSnapshot(label, layer, fn, options = {}) {
     if (!layer || layer.type === 'group') return;
     const before = copyCanvas(layer.canvas);
     const wasText = layer.type === 'text' ? { ...layer.t } : null;
@@ -1068,7 +1068,7 @@ export class Doc extends EventTarget {
         if (isText && layer.type === 'text') layer.t = { ...isText };
         this.changed();
       }, { bytes: before.width * before.height * 4 * 2 });
-    this.changed();
+    this.changed(false, options.dirty ? { layer, rect: options.dirty } : null);
   }
 
   async withLayerSnapshotAsync(label, layer, fn) {

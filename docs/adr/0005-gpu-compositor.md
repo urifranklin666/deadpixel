@@ -27,19 +27,20 @@ WebGPU is deferred until WebGL2 ships and is measured.
 
 ## Implementation status
 
-`site/js/gl-compositor.js` ships steps 1, 2, 3, and 5 for raster/text
-documents, layer masks, clipping, groups up to four levels deep, and every
-built-in adjustment filter: revision-keyed textures, one shader pass per layer
-with every `BLEND_MODES` mode, pooled group framebuffers, and a Canvas2D
-fallback. Pass-through groups render inline; isolated groups render to a pair
-and blend back with their own opacity, mask, clipping, and blend mode. The policy
-is automatic for 4-megapixel-and-up documents on hardware-accelerated WebGL2;
-explicit `VIEW ▸ Toggle GPU Compositor`, `deadpixel.gpu`, or
-`?gpu=1`/`?gpu=0` overrides it.
+`site/js/gl-compositor.js` ships steps 1, 2, 3, 4 (dirty rectangles), and 5 for
+raster/text documents, layer masks, clipping, groups up to four levels deep, and
+every built-in adjustment filter: revision-keyed textures, one shader pass per
+layer with every `BLEND_MODES` mode, pooled group framebuffers, and a Canvas2D
+fallback. Brush and mask strokes upload only their dirty sub-rectangle and
+recompose under a scissor test. Pass-through groups render inline; isolated
+groups render to a pair and blend back with their own opacity, mask, clipping,
+and blend mode. The policy is automatic for 4-megapixel-and-up documents on
+hardware-accelerated WebGL2; explicit `VIEW ▸ Toggle GPU Compositor`,
+`deadpixel.gpu`, or `?gpu=1`/`?gpu=0` overrides it.
 
-Clipped adjustment layers, non-Normal adjustment blends, dirty tiles, and
-Signal Rack effects still use Canvas2D. Context loss disables the GPU path for
-the session and recomposes on the next frame.
+Clipped adjustment layers, non-Normal adjustment blends, tile-level invalidation
+beyond one rectangle, and Signal Rack effects still use Canvas2D. Context loss
+disables the GPU path for the session and recomposes on the next frame.
 
 ## Consequences
 

@@ -38,7 +38,8 @@ the shell, and the browser suite still passes.
 - [x] Pass-through, isolated, masked, and semi-transparent group framebuffers in the GPU path (#26)
 - [x] GPU sampling for all built-in adjustment filters (#26)
 - [x] Per-layer texture cache keyed by revision
-- [ ] Dirty-rect/tile invalidation
+- [x] Dirty-rect composition for GPU brush and mask strokes
+- [ ] Tiled invalidation beyond a single dirty rectangle; 4K/8-layer cache under 16 ms
 - [x] Flattened PSD import/export (8/16-bit RGB/grayscale in, 8-bit RGBA out)
 - [x] Layered PSD import: names, offsets, visibility, opacity, blend, clipping, masks, groups (#27)
 - [x] Layered PSD export: raster/text layers, groups, masks, clipping, blend, opacity, visibility (#27)

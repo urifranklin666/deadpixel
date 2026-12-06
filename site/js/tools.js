@@ -527,7 +527,7 @@ class MaskStroke extends Stroke {
       mctx.globalCompositeOperation = this.s.maskMode === 'hide' ? 'destination-out' : 'source-over';
       mctx.drawImage(src, 0, 0);
       mctx.restore();
-    });
+    }, { dirty: this.bounds });
   }
 }
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.35.0
+
+### Added
+
+- Dirty-rect GPU composition for brush and mask strokes. `Stroke` tracks the affected rectangle, `withLayerSnapshot`/`withMaskSnapshot` forward it, and the compositor recomposes only that region with a scissor test.
+- Changed layer and mask textures upload only the dirty sub-rectangle; the GL output and the 2D frame copy are limited to the same area.
+
+### Changed
+
+- Structural edits, filter runs, and tools that do not report bounds still take the full compose path.
+- Groups and adjustment layers remain correct inside a partial compose.
+
+### Measured
+
+- 4K/9-layer partial compose measured ~36 ms versus ~292 ms for a full GPU compose on the GTX 1660. The dirty-rect path is a large improvement but still above the 16 ms roadmap target.
+
 ## 2.34.0
 
 ### Added
