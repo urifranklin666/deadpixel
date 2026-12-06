@@ -4,26 +4,21 @@ import { BLEND_MODES, Selection, hexToRgb, rgbToHex, hsvToRgb, rgbToHsv, clamp, 
 import { TOOLS, toolById, iconSvg } from './tools.js';
 import { BRUSH_PRESETS, renderTip, STAMPS, renderStamp } from './brushes.js';
 import { FILTERS, filterById, defaultParams, applyFilterToLayer, applyFilterToLayerAsync, processFilterPixelsAsync, BUILTIN_ACTIONS, seeded, processingStats } from './filters.js';
-import { saveDpx, openDpx, exportLayersZip, downloadBlob } from './io.js';
+import { saveDpx, openDpx, downloadBlob } from './io.js';
 import { SHARE_MAX_BYTES, SHARE_TTL_HOURS, encryptShare, uploadShare, shareLink, rememberShare, listShares, revokeShare } from './share.js';
 import { APP_VERSION, BUILD_ID, INSTALLER_URL, RELEASE_URL, UPDATE_ENDPOINT } from './version.js';
-import { exporterRegistry } from './formats.js';
 import { buildCommands as buildCommandRegistry, MENU_LAYOUT } from './commands.js';
 import { listActions, saveActions, removeAction } from './actions.js';
 
-const $ = (sel, root = document) => root.querySelector(sel);
-export { APP_VERSION } from './version.js';
+import { $, el, row, numInput, toast, dialog } from './ui/dom.js';
+import { exportDialog, exportLayersDialog } from './ui/export.js';
 
+export { toast, dialog };
+export { APP_VERSION } from './version.js';
 /* hand the adjustment kernels to the engine (compositor needs them; reverse
    dependency lives in the doc's filter lookup to avoid the import cycle) */
 const ADJUSTABLE = FILTERS.filter(f => f.group === 'adjust');
 setAdjustFilters(ADJUSTABLE);
-const el = (tag, cls, html) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (html != null) e.innerHTML = html;
-  return e;
-};
 
 export function recipeToHash(doc) {
   const payload = {
@@ -44,66 +39,6 @@ export function recipeFromHash(hash = location.hash) {
     if (p.v !== 1 || !Array.isArray(p.e)) return null;
     return { seed: p.s >>> 0, effects: p.e.map((x, i) => ({ id: `shared_${i}`, filter: x[0], params: x[1] || {}, enabled: x[2] !== false, locked: !!x[3], paramLocks: x[4] || {}, mix: x[5] == null ? 1 : x[5] })) };
   } catch (_) { return null; }
-}
-
-/* ============================ toasts ============================ */
-let toastBox = null;
-export function toast(msg, isErr = false) {
-  if (!toastBox) { toastBox = el('div'); toastBox.id = 'toasts'; document.body.appendChild(toastBox); }
-  const t = el('div', 'toast' + (isErr ? ' err' : ''), msg);
-  toastBox.appendChild(t);
-  setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .4s'; }, 2200);
-  setTimeout(() => t.remove(), 2700);
-}
-
-/* ============================ dialogs ============================ */
-export function dialog(title, bodyBuilder, buttons) {
-  return new Promise((resolve) => {
-    const scrim = el('div', 'dlg-scrim');
-    const dlg = el('div', 'dlg');
-    dlg.appendChild(el('h3', null, title));
-    const body = el('div', 'dlg-body');
-    dlg.appendChild(body);
-    const ctl = bodyBuilder(body) || {};
-    const foot = el('div', 'dlg-foot');
-    const close = (val) => { scrim.remove(); document.removeEventListener('keydown', onKey, true); resolve(val); };
-    for (const b of buttons) {
-      const btn = el('button', 'btn' + (b.primary ? ' primary' : ''), b.label);
-      btn.addEventListener('click', async () => {
-        const v = b.value ? (typeof b.value === 'function' ? await b.value(ctl) : b.value) : null;
-        if (v === '__invalid__') return;
-        close(v);
-      });
-      foot.appendChild(btn);
-    }
-    dlg.appendChild(foot);
-    scrim.appendChild(dlg);
-    const onKey = (e) => {
-      if (e.key === 'Escape') { e.stopPropagation(); close(null); }
-      if (e.key === 'Enter' && !(e.target.tagName === 'TEXTAREA')) {
-        e.stopPropagation();
-        const primary = buttons.find(b => b.primary);
-        if (primary) foot.querySelector('.primary')?.click();
-      }
-    };
-    document.addEventListener('keydown', onKey, true);
-    scrim.addEventListener('pointerdown', (e) => { if (e.target === scrim) close(null); });
-    $('#dialogs').appendChild(scrim);
-    const firstInput = dlg.querySelector('input,select');
-    if (firstInput) { firstInput.focus(); firstInput.select?.(); }
-  });
-}
-
-function row(label, inputEl) {
-  const r = el('div', 'dlg-row');
-  r.appendChild(el('label', null, label));
-  r.appendChild(inputEl);
-  return r;
-}
-function numInput(value, min, max) {
-  const i = el('input');
-  i.type = 'number'; i.value = value; i.min = min; i.max = max;
-  return i;
 }
 
 /* ---- new document ---- */
@@ -335,103 +270,6 @@ async function adjustmentLayerDialog(app, layer) {
 }
 
 /* ---- export ---- */
-async function exportDialog(app, format, rect = null) {
-  const D = app.doc;
-  const exporter = exporterRegistry.get(format);
-  if (!exporter) { toast('UNKNOWN EXPORT FORMAT', true); return; }
-  const res = await dialog('EXPORT ' + exporter.name + (rect ? ' SELECTION' : ''), (body) => {
-    const name = el('input'); name.type = 'text';
-    name.value = (D.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'deadpixel') + (rect ? '-selection' : '');
-    body.appendChild(row('Filename', name));
-    let scale = null;
-    if (exporter.scale !== false) {
-      scale = el('select');
-      for (const factor of [1, 2, 4]) {
-        const option = el('option', null, factor + '×');
-        option.value = String(factor);
-        scale.appendChild(option);
-      }
-      body.appendChild(row('Scale', scale));
-    }
-    let q = null;
-    if (exporter.quality) {
-      q = el('input'); q.type = 'range'; q.min = 10; q.max = 100; q.value = 92; q.className = 'grow';
-      const qv = el('span', 'opt-val', '92');
-      q.addEventListener('input', () => qv.textContent = q.value);
-      const r = el('div', 'dlg-row');
-      r.appendChild(el('label', null, 'Quality'));
-      r.append(q, qv);
-      body.appendChild(r);
-    }
-    body.appendChild(el('div', 'dlg-note',
-      `${rect ? String(rect.w) + '×' + String(rect.h) + 'px selection from ' : ''}${D.width}×${D.height}px, ${exporter.note || 'flattened'}`));
-    return { name, q, scale };
-  }, [
-    { label: 'Cancel' },
-    { label: 'Export', primary: true, value: (c) => ({ name: c.name.value || 'deadpixel', q: c.q ? parseInt(c.q.value) / 100 : .92, scale: c.scale ? parseInt(c.scale.value, 10) : 1 }) },
-  ]);
-  if (res) {
-    try {
-      const blob = await exporter.encode(D, { quality: res.q, rect, scale: res.scale });
-      downloadBlob(blob, res.name + '.' + exporter.extension);
-      toast('EXPORTED ' + res.name + '.' + exporter.extension);
-    } catch (error) {
-      toast(error?.message || 'EXPORT FAILED', true);
-    }
-  }
-}
-
-async function exportLayersDialog(app) {
-  const D = app.doc;
-  const leaves = D.flatLayers.filter(l => l.type !== 'group' && l.type !== 'adjust' && l.visible);
-  const formats = exporterRegistry.items.filter(exporter => exporter.layerExport);
-  const res = await dialog('EXPORT LAYERS', (body) => {
-    const name = el('input'); name.type = 'text';
-    name.value = (D.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'deadpixel') + '-layers';
-    body.appendChild(row('Archive', name));
-    const format = el('select');
-    for (const exporter of formats) {
-      const option = el('option', null, exporter.name);
-      option.value = exporter.id;
-      format.appendChild(option);
-    }
-    body.appendChild(row('Format', format));
-    const q = el('input'); q.type = 'range'; q.min = 10; q.max = 100; q.value = 92; q.className = 'grow';
-    const qv = el('span', 'opt-val', '92');
-    q.addEventListener('input', () => { qv.textContent = q.value; });
-    const qbox = el('div', 'grow');
-    qbox.append(q, qv);
-    const qualityRow = row('Quality', qbox);
-    body.appendChild(qualityRow);
-    const note = el('div', 'dlg-note');
-    const update = () => {
-      const exporter = formats.find(entry => entry.id === format.value) || formats[0];
-      qualityRow.hidden = !exporter?.quality;
-      note.innerHTML = `${leaves.length} visible layer${leaves.length === 1 ? '' : 's'} as individual ${exporter?.name || 'image'} files inside a zip.<br>` +
-        'Blend modes, opacity, clipping, and document effects are not baked — use Export PNG for the composited frame.';
-    };
-    format.addEventListener('change', update);
-    update();
-    body.appendChild(note);
-    return { name, format, q };
-  }, [
-    { label: 'Cancel' },
-    { label: 'Export ZIP', primary: true, value: (c) => ({
-      name: c.name.value || 'deadpixel-layers',
-      format: c.format.value,
-      q: parseInt(c.q.value) / 100,
-    }) },
-  ]);
-  if (!res) return;
-  try {
-    const blob = await exportLayersZip(D, { format: res.format, quality: res.q });
-    downloadBlob(blob, res.name + '.zip');
-    toast('EXPORTED ' + leaves.length + ' ' + res.format.toUpperCase() + ' LAYER' + (leaves.length === 1 ? '' : 'S'));
-  } catch (error) {
-    toast(error?.message || 'LAYER EXPORT FAILED', true);
-  }
-}
-
 /* ---- templates ---- */
 async function openTemplate(app, template) {
   try {

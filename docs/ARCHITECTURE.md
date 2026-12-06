@@ -16,7 +16,9 @@ network bar.
 | `site/js/brushes.js` | ~530 | brush tips, stroke interpolation, stamps |
 | `site/js/filters.js` | ~790 | filter registry, pixel kernels, signal-rack processing, cancellation |
 | `site/js/io.js` | ~620 | `.dpx` read/write, image import, autosave, recent projects |
-| `site/js/ui.js` | ~2.2k | menus, panels, dialogs, command deck, UI services |
+| `site/js/ui.js` | ~2.1k | menus, panels, remaining dialogs, command deck |
+| `site/js/ui/dom.js` | ~80 | `$`, `el`, dialog rows/inputs, toasts, dialog shell |
+| `site/js/ui/export.js` | ~100 | single-image and layer-archive export dialogs |
 | `site/js/commands.js` | ~320 | command registry, preconditions, menu layout |
 | `site/js/main.js` | ~1.1k | app state, viewport, input, boot, autosave timer, service worker |
 | `site/js/pixelops.js` | ~220 | pure selection math (feather, exact grow/contract) |

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.38.0
+
+### Changed
+
+- UI primitives moved to `site/js/ui/dom.js`: element lookup/creation, dialog rows, number inputs, toasts, and the dialog shell.
+- Export dialogs moved to `site/js/ui/export.js`. `ui.js` now imports them and the shared primitives instead of carrying both implementations.
+- `ui.js` dropped to ~2.1k lines; `commands.js`, `ui/dom.js`, and `ui/export.js` are the first `ui/` split.
+
 ## 2.37.0
 
 ### Changed

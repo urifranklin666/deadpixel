@@ -19,6 +19,7 @@ the intent and the order.
 - [x] Strict CSP in the local server, Electron, and nginx
 - [x] Cache-busted deploy tree
 - [x] Command registry and menu layout split into `site/js/commands.js`
+- [x] UI primitives and export dialogs split into `site/js/ui/dom.js` and `site/js/ui/export.js`
 - [ ] Split the remaining `ui.js`, `tools.js`, and `main.js` into panels, render, and io modules
 - [x] Registry + manifests for filters, tools, actions, and commands (#25)
 - [x] Exporter/importer manifests (#25)
