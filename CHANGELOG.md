@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.39.0
+
+### Changed
+
+- Panels moved to `site/js/ui/panels.js`: color picker, brushes, layers, history,
+  Signal Rack, navigator, and histogram. `ui.js` is now ~1.1k lines of menus,
+  options, dialogs, and command-deck wiring.
+
+### Internal
+
+- Recipe hash helpers moved to `site/js/recipe.js`.
+- The service worker shell includes the new modules.
+
 ## 2.38.0
 
 ### Changed

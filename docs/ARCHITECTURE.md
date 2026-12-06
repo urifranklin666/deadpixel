@@ -16,7 +16,9 @@ network bar.
 | `site/js/brushes.js` | ~530 | brush tips, stroke interpolation, stamps |
 | `site/js/filters.js` | ~790 | filter registry, pixel kernels, signal-rack processing, cancellation |
 | `site/js/io.js` | ~620 | `.dpx` read/write, image import, autosave, recent projects |
-| `site/js/ui.js` | ~2.1k | menus, panels, remaining dialogs, command deck |
+| `site/js/ui.js` | ~1.1k | menus, options bar, remaining dialogs, command deck |
+| `site/js/ui/panels.js` | ~1.0k | color picker, brushes, layers, history, Signal Rack, navigator, histogram |
+| `site/js/recipe.js` | ~20 | Signal Rack recipe hashes for URL fragments |
 | `site/js/ui/dom.js` | ~80 | `$`, `el`, dialog rows/inputs, toasts, dialog shell |
 | `site/js/ui/export.js` | ~100 | single-image and layer-archive export dialogs |
 | `site/js/commands.js` | ~320 | command registry, preconditions, menu layout |

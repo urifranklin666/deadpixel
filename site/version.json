@@ -1,10 +1,10 @@
 {
-  "version": "2.38.0",
-  "build": "5541e16",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.38.0",
+  "version": "2.39.0",
+  "build": "69bb353",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.39.0",
   "notes": [
-    "UI primitives moved to site/js/ui/dom.js: element lookup/creation, dialog rows, number inputs, toasts, and the dialog shell.",
-    "Export dialogs moved to site/js/ui/export.js. ui.js now imports them and the shared primitives instead of carrying both implementations.",
-    "ui.js dropped to ~2.1k lines; commands.js, ui/dom.js, and ui/export.js are the first ui/ split."
+    "Panels moved to site/js/ui/panels.js: color picker, brushes, layers, history,",
+    "Recipe hash helpers moved to site/js/recipe.js.",
+    "The service worker shell includes the new modules."
   ]
 }
