@@ -28,20 +28,18 @@ WebGPU is deferred until WebGL2 ships and is measured.
 ## Implementation status
 
 `site/js/gl-compositor.js` ships steps 1, 2, 3, and 5 for raster/text
-documents, layer masks, clipping, groups up to four levels deep, and the simple
-adjustment shader (Brightness/Contrast, Invert, Desaturate, Posterize, Threshold,
-Vibrance, Photo Filter, Exposure): revision-keyed textures, one shader pass per
-layer with every `BLEND_MODES` mode, pooled group framebuffers, and a Canvas2D
+documents, layer masks, clipping, groups up to four levels deep, and every
+built-in adjustment filter: revision-keyed textures, one shader pass per layer
+with every `BLEND_MODES` mode, pooled group framebuffers, and a Canvas2D
 fallback. Pass-through groups render inline; isolated groups render to a pair
 and blend back with their own opacity, mask, clipping, and blend mode. The policy
 is automatic for 4-megapixel-and-up documents on hardware-accelerated WebGL2;
 explicit `VIEW ▸ Toggle GPU Compositor`, `deadpixel.gpu`, or
 `?gpu=1`/`?gpu=0` overrides it.
 
-Complex adjustments (Hue/Saturation, Levels, Colorize), clipped adjustment
-layers, non-Normal adjustment blends, and dirty tiles still use Canvas2D.
-Context loss disables the GPU path for the session and recomposes on the next
-frame.
+Clipped adjustment layers, non-Normal adjustment blends, dirty tiles, and
+Signal Rack effects still use Canvas2D. Context loss disables the GPU path for
+the session and recomposes on the next frame.
 
 ## Consequences
 

@@ -1,10 +1,10 @@
 {
-  "version": "2.32.0",
-  "build": "b64fec9",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.32.0",
+  "version": "2.33.0",
+  "build": "7604d59",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.33.0",
   "notes": [
-    "The WebGL2 compositor now applies supported adjustment layers in shader: Brightness/Contrast, Invert, Desaturate, Posterize, Threshold, Vibrance, Photo Filter, and Exposure. Layer masks, opacity, and groups work with them.",
-    "Adjustment layers using Hue/Saturation, Levels, or Colorize, clipped adjustment layers, and non-Normal adjustment blends fall back to Canvas2D.",
-    "Browser parity coverage stacks all supported adjustment filters over a gradient and checks the unsupported-filter fallback path."
+    "The WebGL2 adjustment shader now covers every built-in adjustment filter: Brightness/Contrast, Hue/Saturation, Levels, Invert, Desaturate, Posterize, Threshold, Colorize, Vibrance, Photo Filter, and Exposure.",
+    "HSL, levels, and colorize use shader equivalents of the CPU kernels; layer masks, opacity, and group context still work.",
+    "Clipped adjustment layers, adjustment layers with non-Normal blends, and adjustment layers used as a clip base still fall back to Canvas2D."
   ]
 }

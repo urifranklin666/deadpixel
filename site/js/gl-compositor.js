@@ -18,6 +18,7 @@ const BLEND_MODE = {
 const ADJUST_INDEX = {
   'brightness-contrast': 0, invert: 1, desaturate: 2, posterize: 3,
   threshold: 4, vibrance: 5, 'photo-filter': 6, exposure: 7,
+  hsl: 8, levels: 9, colorize: 10,
 };
 
 const ADJUST_DEFAULTS = {
@@ -29,18 +30,24 @@ const ADJUST_DEFAULTS = {
   vibrance: { amount: 25 },
   'photo-filter': { warmth: 10, tint: 0 },
   exposure: { stops: 0, offset: 0 },
+  hsl: { hue: 0, saturation: 0, lightness: 0 },
+  levels: { inBlack: 0, inWhite: 255, gamma: 100, outBlack: 0, outWhite: 255 },
+  colorize: { hue: 354, saturation: 80 },
 };
 
 function adjustParams(filter, params) {
   const p = { ...ADJUST_DEFAULTS[filter], ...(params || {}) };
   switch (filter) {
-    case 'brightness-contrast': return [p.brightness, p.contrast, 0, 0];
-    case 'posterize': return [p.levels, 0, 0, 0];
-    case 'threshold': return [p.level, 0, 0, 0];
-    case 'vibrance': return [p.amount, 0, 0, 0];
-    case 'photo-filter': return [p.warmth, p.tint, 0, 0];
-    case 'exposure': return [p.stops, p.offset, 0, 0];
-    default: return [0, 0, 0, 0];
+    case 'brightness-contrast': return [[p.brightness, p.contrast, 0, 0], [0, 0, 0, 0]];
+    case 'hsl': return [[p.hue, p.saturation, p.lightness, 0], [0, 0, 0, 0]];
+    case 'levels': return [[p.inBlack, p.inWhite, p.gamma, p.outBlack], [p.outWhite, 0, 0, 0]];
+    case 'posterize': return [[p.levels, 0, 0, 0], [0, 0, 0, 0]];
+    case 'threshold': return [[p.level, 0, 0, 0], [0, 0, 0, 0]];
+    case 'colorize': return [[p.hue, p.saturation, 0, 0], [0, 0, 0, 0]];
+    case 'vibrance': return [[p.amount, 0, 0, 0], [0, 0, 0, 0]];
+    case 'photo-filter': return [[p.warmth, p.tint, 0, 0], [0, 0, 0, 0]];
+    case 'exposure': return [[p.stops, p.offset, 0, 0], [0, 0, 0, 0]];
+    default: return [[0, 0, 0, 0], [0, 0, 0, 0]];
   }
 }
 
@@ -239,6 +246,44 @@ uniform int u_hasMask;
 uniform float u_opacity;
 uniform int u_adjust;
 uniform vec4 u_p0;
+uniform vec4 u_p1;
+
+vec3 rgb2hsl(vec3 c) {
+  float mx = max(max(c.r, c.g), c.b);
+  float mn = min(min(c.r, c.g), c.b);
+  float l = (mx + mn) * 0.5;
+  float h = 0.0, s = 0.0;
+  if (mx > mn) {
+    float d = mx - mn;
+    s = l > 0.5 ? d / (2.0 - mx - mn) : d / (mx + mn);
+    if (mx == c.r) h = (c.g - c.b) / d + (c.g < c.b ? 6.0 : 0.0);
+    else if (mx == c.g) h = (c.b - c.r) / d + 2.0;
+    else h = (c.r - c.g) / d + 4.0;
+    h /= 6.0;
+  }
+  return vec3(h, s, l);
+}
+
+float hue2rgb(float p, float q, float t) {
+  if (t < 0.0) t += 1.0;
+  if (t > 1.0) t -= 1.0;
+  if (t < 1.0 / 6.0) return p + (q - p) * 6.0 * t;
+  if (t < 0.5) return q;
+  if (t < 2.0 / 3.0) return p + (q - p) * (2.0 / 3.0 - t) * 6.0;
+  return p;
+}
+
+vec3 hsl2rgb(vec3 hsl) {
+  float h = hsl.x, s = hsl.y, l = hsl.z;
+  if (s <= 0.0) return vec3(l);
+  float q = l < 0.5 ? l * (1.0 + s) : l + s - l * s;
+  float p = 2.0 * l - q;
+  return vec3(
+    hue2rgb(p, q, h + 1.0 / 3.0),
+    hue2rgb(p, q, h),
+    hue2rgb(p, q, h - 1.0 / 3.0)
+  );
+}
 
 vec3 adjustColor(vec3 c) {
   if (u_adjust == 0) {
@@ -283,6 +328,29 @@ vec3 adjustColor(vec3 c) {
     float gain = pow(2.0, u_p0.x / 10.0);
     float off = u_p0.y * 2.0 / 255.0;
     return clamp(c * gain + off, 0.0, 1.0);
+  }
+  if (u_adjust == 8) {
+    vec3 hsl = rgb2hsl(c);
+    hsl.x = fract(hsl.x + u_p0.x / 360.0);
+    float ds = u_p0.y / 100.0;
+    hsl.y = clamp(hsl.y * (1.0 + ds) + max(ds, 0.0) * 0.25, 0.0, 1.0);
+    float dl = u_p0.z / 100.0;
+    hsl.z = clamp(dl >= 0.0 ? hsl.z + (1.0 - hsl.z) * dl : hsl.z * (1.0 + dl), 0.0, 1.0);
+    return hsl2rgb(hsl);
+  }
+  if (u_adjust == 9) {
+    float ib = u_p0.x / 255.0;
+    float iw = max(u_p0.y, u_p0.x + 1.0) / 255.0;
+    float gamma = max(u_p0.z / 100.0, 0.1);
+    float ob = u_p0.w / 255.0;
+    float ow = u_p1.x / 255.0;
+    vec3 t = clamp((c - ib) / (iw - ib), 0.0, 1.0);
+    t = pow(t, vec3(1.0 / gamma));
+    return ob + t * (ow - ob);
+  }
+  if (u_adjust == 10) {
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    return hsl2rgb(vec3(u_p0.x / 360.0, u_p0.y / 100.0, l));
   }
   return c;
 }
@@ -418,6 +486,7 @@ export class GLCompositor {
       opacity: gl.getUniformLocation(adjust, 'u_opacity'),
       adjust: gl.getUniformLocation(adjust, 'u_adjust'),
       p0: gl.getUniformLocation(adjust, 'u_p0'),
+      p1: gl.getUniformLocation(adjust, 'u_p1'),
     };
     this.adjustPosition = gl.getAttribLocation(adjust, 'a_pos');
   }
@@ -610,7 +679,9 @@ export class GLCompositor {
     gl.uniform1i(this.adjustUniforms.hasMask, masked ? 1 : 0);
     gl.uniform1f(this.adjustUniforms.opacity, node.opacity == null ? 1 : node.opacity);
     gl.uniform1i(this.adjustUniforms.adjust, ADJUST_INDEX[node.filter] ?? 0);
-    gl.uniform4fv(this.adjustUniforms.p0, adjustParams(node.filter, node.params));
+    const [p0, p1] = adjustParams(node.filter, node.params);
+    gl.uniform4fv(this.adjustUniforms.p0, p0);
+    gl.uniform4fv(this.adjustUniforms.p1, p1);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     const swap = state.backdrop;
     state.backdrop = state.target;

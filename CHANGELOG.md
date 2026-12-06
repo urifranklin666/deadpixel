@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.33.0
+
+### Added
+
+- The WebGL2 adjustment shader now covers every built-in adjustment filter: Brightness/Contrast, Hue/Saturation, Levels, Invert, Desaturate, Posterize, Threshold, Colorize, Vibrance, Photo Filter, and Exposure.
+- HSL, levels, and colorize use shader equivalents of the CPU kernels; layer masks, opacity, and group context still work.
+
+### Changed
+
+- Clipped adjustment layers, adjustment layers with non-Normal blends, and adjustment layers used as a clip base still fall back to Canvas2D.
+
 ## 2.32.0
 
 ### Added

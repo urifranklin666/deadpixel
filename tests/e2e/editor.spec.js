@@ -1815,6 +1815,9 @@ test('GPU matches Canvas2D for supported adjustment layers', async ({ page }) =>
     D.addAdjustmentLayer('vibrance', { amount: 35 });
     D.addAdjustmentLayer('photo-filter', { warmth: 18, tint: 4 });
     D.addAdjustmentLayer('desaturate', {});
+    D.addAdjustmentLayer('hsl', { hue: 25, saturation: 20, lightness: -10 });
+    D.addAdjustmentLayer('levels', { inBlack: 10, inWhite: 240, gamma: 120, outBlack: 5, outWhite: 250 });
+    D.addAdjustmentLayer('colorize', { hue: 120, saturation: 60 });
     D.changed();
     D.setGPU(true);
     D.compose();
@@ -1831,6 +1834,8 @@ test('GPU matches Canvas2D for supported adjustment layers', async ({ page }) =>
       if (delta > max) max = delta;
     }
     D.addAdjustmentLayer('hsl', { hue: 20, saturation: 10, lightness: 0 });
+    const bad = D.addAdjustmentLayer('invert', {});
+    bad.clipped = true;
     D.changed();
     D.setGPU(true);
     D.compose();
