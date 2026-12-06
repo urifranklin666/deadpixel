@@ -1512,6 +1512,10 @@ test('layered PSD export round-trips groups, masks, clipping, and visibility', a
     hidden.ctx.fillRect(0, 0, 8, 8);
     hidden.revision++;
     hidden.visible = false;
+    const clipBase = D.addLayer(null, 'CLIP BASE');
+    clipBase.ctx.fillStyle = '#ff0000';
+    clipBase.ctx.fillRect(2, 2, 4, 4);
+    clipBase.revision++;
     const blue = D.addLayer(null, 'BLUE');
     blue.ctx.fillStyle = '#0000ff';
     blue.ctx.fillRect(2, 2, 4, 4);
@@ -1525,6 +1529,8 @@ test('layered PSD export round-trips groups, masks, clipping, and visibility', a
     const group = D.groupFromActive();
     group.name = 'SET';
     group.blend = 'pass-through';
+    D.reparent(clipBase.id, group.id, 0, 'Group');
+    D.setClipped(blue.id, true);
     D.changed();
   });
 
@@ -1540,9 +1546,10 @@ test('layered PSD export round-trips groups, masks, clipping, and visibility', a
   const group = layered.layers[2];
   expect(group.kind).toBe('group');
   expect(group.blend).toBe('pass-through');
-  expect(group.children.map((node) => node.name)).toEqual(['BLUE']);
-  const blue = group.children[0];
+  expect(group.children.map((node) => node.name)).toEqual(['CLIP BASE', 'BLUE']);
+  const blue = group.children[1];
   expect(blue.blend).toBe('multiply');
+  expect(blue.clipped).toBe(true);
   expect(blue.mask).toBeTruthy();
   expect(blue.mask.enabled).toBe(true);
   expect(blue.mask.data[2 * 8 + 2]).toBe(0); // erased mask column
@@ -1562,7 +1569,7 @@ test('layered PSD export round-trips groups, masks, clipping, and visibility', a
   }, bytes.toString('base64'));
   expect(roundTrip.layered).toBe(true);
   expect(roundTrip.names).toEqual(['Background', 'HIDDEN', 'SET']);
-  expect(roundTrip.groupChildren).toEqual(['BLUE']);
+  expect(roundTrip.groupChildren).toEqual(['CLIP BASE', 'BLUE']);
   expect(roundTrip.pixel).toEqual([0, 0, 0, 255]); // blue × red, masked column
 });
 
