@@ -149,10 +149,24 @@ test('encoded TIFF uses LZW and shrinks flat strips', () => {
   assert.deepEqual([...parsed.data.slice(0, 4)], [255, 0, 0, 255]);
 });
 
+test('CMYK TIFF converts to RGB and keeps alpha', () => {
+  const planes = [
+    Uint8Array.of(0, 255),    // C
+    Uint8Array.of(255, 0),    // M
+    Uint8Array.of(255, 255),  // Y
+    Uint8Array.of(0, 0),      // K
+    Uint8Array.of(255, 128),  // alpha
+  ];
+  const parsed = parseTiff(makeTiff({ width: 2, height: 1, planes, photometric: 5, compression: 1, extraSamples: [2] }));
+  assert.equal(parsed.mode, 'cmyk');
+  assert.deepEqual([...parsed.data.slice(0, 4)], [255, 0, 0, 255]);
+  assert.deepEqual([...parsed.data.slice(4, 8)], [0, 255, 0, 128]);
+});
+
 test('unsupported TIFF constructs fail with explicit messages', () => {
   const input = rgba();
   assert.throws(() => parseTiff(Buffer.from('nope')), /TIFF/);
-  assert.throws(() => parseTiff(makeTiff({ ...input, compression: 1, photometric: 5 })), /photometric 5/);
+  assert.throws(() => parseTiff(makeTiff({ ...input, compression: 1, photometric: 8 })), /photometric 8/);
   assert.throws(() => parseTiff(makeTiff({ ...input, compression: 2 })), /compression 2/);
   assert.throws(() => parseTiff(makeTiff({ ...input, compression: 1, depth: 32 })), /8- and 16-bit/);
   assert.throws(() => parseTiff(makeTiff({ ...input, compression: 1, orientation: 5 })), /orientation 5/);

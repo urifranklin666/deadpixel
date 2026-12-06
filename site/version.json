@@ -1,10 +1,8 @@
 {
-  "version": "2.33.0",
-  "build": "7604d59",
-  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.33.0",
+  "version": "2.34.0",
+  "build": "af8725d",
+  "url": "https://github.com/urifranklin666/deadpixel/releases/tag/v2.34.0",
   "notes": [
-    "The WebGL2 adjustment shader now covers every built-in adjustment filter: Brightness/Contrast, Hue/Saturation, Levels, Invert, Desaturate, Posterize, Threshold, Colorize, Vibrance, Photo Filter, and Exposure.",
-    "HSL, levels, and colorize use shader equivalents of the CPU kernels; layer masks, opacity, and group context still work.",
-    "Clipped adjustment layers, adjustment layers with non-Normal blends, and adjustment layers used as a clip base still fall back to Canvas2D."
+    "CMYK TIFF import: photometric 5 files are converted to RGB with the standard (1 - C)(1 - K) style formula. Alpha samples still map to transparency; Lab, floating-point, and BigTIFF remain explicit rejections."
   ]
 }

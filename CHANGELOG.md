@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.34.0
+
+### Added
+
+- CMYK TIFF import: photometric 5 files are converted to RGB with the standard `(1 - C)(1 - K)` style formula. Alpha samples still map to transparency; Lab, floating-point, and BigTIFF remain explicit rejections.
+
 ## 2.33.0
 
 ### Added

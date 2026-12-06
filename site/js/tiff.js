@@ -1,10 +1,10 @@
 /* DEADPIXEL TIFF import — the common baseline variants only.
  *
  * Supports classic little/big-endian TIFF, 8/16-bit unsigned samples,
- * chunky or planar strips and tiles, RGB, grayscale, and palette photometrics,
- * uncompressed, LZW, DEFLATE (through the vendored fflate), and PackBits
- * compression. CMYK/Lab, floating-point samples, and BigTIFF are rejected with
- * an explicit message instead of partially decoding.
+ * chunky or planar strips and tiles, RGB, grayscale, palette, and CMYK
+ * photometrics, uncompressed, LZW, DEFLATE (through the vendored fflate), and
+ * PackBits compression. Lab, floating-point samples, and BigTIFF are rejected
+ * with an explicit message instead of partially decoding.
  */
 
 import { encodeLzw } from './lzw.js';
@@ -203,6 +203,7 @@ export function parseTiff(input) {
   let colorSamples;
   let palette = false;
   let whiteIsZero = false;
+  let cmyk = false;
   if (photometric === 2) {
     colorSamples = 3;
     if (samples < 3) fail('RGB TIFF has too few samples');
@@ -214,6 +215,10 @@ export function parseTiff(input) {
     colorSamples = 1;
     palette = true;
     if (bits[0] !== 8) fail('palette TIFF files must be 8-bit');
+  } else if (photometric === 5) {
+    colorSamples = 4;
+    cmyk = true;
+    if (samples < 4) fail('CMYK TIFF has too few samples');
   } else {
     fail(`TIFF photometric ${photometric} is not supported`);
   }
@@ -326,6 +331,11 @@ export function parseTiff(input) {
     } else if (colorSamples === 1) {
       r = g = b = planes[0][pixel];
       if (whiteIsZero) r = g = b = 255 - r;
+    } else if (cmyk) {
+      const c = planes[0][pixel], m = planes[1][pixel], y = planes[2][pixel], k = planes[3][pixel];
+      r = 255 * (1 - c / 255) * (1 - k / 255);
+      g = 255 * (1 - m / 255) * (1 - k / 255);
+      b = 255 * (1 - y / 255) * (1 - k / 255);
     } else {
       r = planes[0][pixel];
       g = planes[1][pixel];
@@ -350,7 +360,7 @@ export function parseTiff(input) {
     height: oriented.height,
     channels: colorSamples + (hasAlpha ? 1 : 0),
     depth: bits[0],
-    mode: palette ? 'palette' : photometric === 2 ? 'rgb' : 'gray',
+    mode: palette ? 'palette' : cmyk ? 'cmyk' : photometric === 2 ? 'rgb' : 'gray',
     data: oriented.data,
   };
 }
