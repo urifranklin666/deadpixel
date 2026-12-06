@@ -1224,6 +1224,24 @@ test('layer export zips visible leaves and selection export crops to bounds', as
   expect(pngBytes.readUInt32BE(20)).toBe(7);
 });
 
+test('selection export works for non-PNG registry formats', async ({ page }) => {
+  await page.evaluate(async () => {
+    const { Selection } = await import('/js/engine.js');
+    const app = window.deadpixel;
+    app.newDoc(20, 10, { name: 'SEL TIFF', bg: '#ff0000' });
+    app.doc.selection = Selection.fromRect(20, 10, 2, 2, 8, 6);
+  });
+  const downloadPromise = page.waitForEvent('download');
+  await page.evaluate(() => window.deadpixel.cmd['file.export.sel.tiff'].run());
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toContain('-selection.tif');
+  const parsed = parseTiff(readFileSync(await download.path()));
+  expect([parsed.width, parsed.height]).toEqual([8, 6]);
+  expect([...parsed.data.slice(0, 4)]).toEqual([255, 0, 0, 255]);
+  expect(await page.evaluate(() => window.deadpixel.cmd['file.export.sel.psd-layered'])).toBeUndefined();
+});
+
 test('share links encrypt before upload and return a keyed link', async ({ page }) => {
   await page.evaluate(() => window.deadpixel.newDoc(24, 16, { name: 'SHARE', bg: '#050505' }));
   let posted = null;

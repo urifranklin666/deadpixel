@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.27.0
+
+### Added
+
+- Export Selection now covers every registry format: PNG, JPEG, WebP, flattened PSD, PDF, and TIFF. `FILE ▸ EXPORT SELECTION` lists the available formats, and each command carries the same `NEEDS A SELECTION` precondition as the existing PNG action.
+- Layered PSD is intentionally absent from the selection submenu because it writes the editable tree, not a crop.
+
+### Internal
+
+- Selection exporters are generated from `exporterRegistry`, so a new raster exporter gains the crop command automatically.
+
 ## 2.26.0
 
 ### Changed

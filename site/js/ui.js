@@ -976,6 +976,14 @@ export function buildCommands(app) {
       key: exporter.key || null,
       run: needDoc(() => exportDialog(app, exporter.id)),
     };
+    if (exporter.id !== 'png' && exporter.id !== 'psd-layered') {
+      cmds['file.export.sel.' + exporter.id] = {
+        label: 'Export Selection (' + exporter.name + ')…',
+        key: null,
+        enabled: available('NEEDS A SELECTION', hasSelection),
+        run: needDoc(() => exportDialog(app, exporter.id, D().selection.bounds)),
+      };
+    }
   }
   // built-in Signal Rack presets
   for (const action of BUILTIN_ACTIONS) {
@@ -1017,7 +1025,10 @@ export function buildCommands(app) {
 const MENU_LAYOUT = [
   ['FILE', ['file.new', 'file.templates', 'file.open', 'file.place', null, 'file.save', 'file.saveas', 'file.share', 'file.shares', null,
     { sub: 'EXPORT', items: () => exporterRegistry.items.map(exporter => 'file.export.' + exporter.id) },
-    null, 'file.export.selpng', 'file.export.layers', null, 'file.windows']],
+    { sub: 'EXPORT SELECTION', items: () => exporterRegistry.items
+      .filter(exporter => exporter.id !== 'psd-layered')
+      .map(exporter => exporter.id === 'png' ? 'file.export.selpng' : 'file.export.sel.' + exporter.id) },
+    null, 'file.export.layers', null, 'file.windows']],
   ['EDIT', ['edit.undo', 'edit.redo', null, 'edit.fill', 'edit.clear', 'edit.copymerged', null, 'edit.transform']],
   ['IMAGE', ['image.size', 'image.canvas', 'image.cropsel', null,
     { sub: 'ADJUSTMENTS', items: () => FILTERS.filter(f => f.group === 'adjust').map(f => 'fx.' + f.id) },
