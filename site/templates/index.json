@@ -2,11 +2,10 @@
   "templates": [
     {
       "id": "midnight-broadcast",
-      "name": "MIDNIGHT BROADCAST",
-      "description": "The flagship bumper: condensed type, a red rule, and a watch instruction.",
+      "name": "AFTER MIDNIGHT",
+      "description": "The flagship: condensed type, a red rule, and bad advice.",
       "tags": [
-        "broadcast",
-        "bumper",
+        "card",
         "type"
       ],
       "width": 1280,
@@ -30,12 +29,12 @@
     },
     {
       "id": "signal-lost",
-      "name": "SIGNAL LOST",
-      "description": "Corrupted transmission card. Use it for outage stings and dead-air slates.",
+      "name": "DEAD PIXELS",
+      "description": "Failure card. Use it for outages, apologies, and things that broke.",
       "tags": [
-        "broadcast",
+        "card",
         "glitch",
-        "slate"
+        "type"
       ],
       "width": 1280,
       "height": 800,

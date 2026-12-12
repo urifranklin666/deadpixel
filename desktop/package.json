@@ -1,8 +1,8 @@
 {
   "name": "deadpixel",
   "productName": "DeadPixel",
-  "version": "2.39.0",
-  "description": "DEADPIXEL — local-first image editor. A deadplug.digital transmission.",
+  "version": "2.40.0",
+  "description": "DEADPIXEL — local-first image editor. By deadplug.digital.",
   "author": "deadplug.digital",
   "main": "main.js",
   "scripts": {

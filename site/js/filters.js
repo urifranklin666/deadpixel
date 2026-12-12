@@ -753,7 +753,7 @@ const BUILTIN_ACTION_MANIFESTS = [
     { filter: 'sharpen', params: { amount: 55 } },
     { filter: 'vignette', params: { amount: 35 } },
   ]},
-  { id: 'midnight-broadcast', name: 'MIDNIGHT BROADCAST', steps: [
+  { id: 'midnight-broadcast', name: 'AFTER MIDNIGHT', steps: [
     { filter: 'brightness-contrast', params: { brightness: -22, contrast: 22 } },
     { filter: 'hsl', params: { hue: -8, saturation: -35, lightness: -6 } },
     { filter: 'vignette', params: { amount: 65 } },
@@ -766,7 +766,7 @@ const BUILTIN_ACTION_MANIFESTS = [
     { filter: 'hsl', params: { hue: 0, saturation: -55, lightness: 8 } },
     { filter: 'vignette', params: { amount: 58 } },
   ]},
-  { id: 'signal-lost', name: 'SIGNAL LOST', steps: [
+  { id: 'signal-lost', name: 'DEAD PIXELS', steps: [
     { filter: 'pixelate', params: { size: 6 } },
     { filter: 'vhs', params: { shift: 30, bands: 12 } },
     { filter: 'chromatic', params: { offset: 8 } },

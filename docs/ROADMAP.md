@@ -9,7 +9,7 @@ the intent and the order.
 - [x] CI: unit, browser, benchmark, version truth
 - [x] Tag release pipeline: Windows installer + GitHub release + atomic deploy
 - [x] Isolated self-hosted deploy runner on the R630
-- [x] Self-contained CH.404 bar and offline-safe boot
+- [x] Offline-safe boot
 - [x] Update-safe service worker with an explicit reload prompt
 - [x] Crash log in diagnostics
 
@@ -74,7 +74,7 @@ Exit: a project can be shared without an account and the server cannot read it.
 - [ ] Versioned plugin SDK (filter/tool/exporter/panel/command) (#29)
 - [ ] Sandboxed worker plugins and a static marketplace index
 - [ ] Scripting console over the command registry
-- [ ] OBS, deadplug broadcast, and PS/Figma bridges
+- [ ] OBS and PS/Figma bridges
 
 ## Non-goals (for now)
 

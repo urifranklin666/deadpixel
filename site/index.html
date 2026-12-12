@@ -15,7 +15,7 @@
 <meta property="og:image" content="https://deadpixel.deadplug.digital/icons/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="DEADPIXEL — raster surgery suite, CH.404 transmission card">
+<meta property="og:image:alt" content="DEADPIXEL — raster surgery suite">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="DEADPIXEL — local-first raster editor">
 <meta name="twitter:description" content="Layers, masks, brushes, Signal Rack, PSD import/export, and encrypted share links. Nothing leaves your machine unless you say so.">
@@ -25,8 +25,6 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="fonts/pack/fonts.css">
 <link rel="stylesheet" href="css/ui.css?v=2.4.0">
-<link rel="stylesheet" href="vendor/signal/signal.css">
-<script src="vendor/signal/signal.js" data-sg-channel="deadpixel" data-sg-collapsed="true" defer></script>
 </head>
 <body>
 
@@ -55,7 +53,7 @@
       <span id="rec-light" hidden>● REC</span>
       <button id="palette-open" type="button" title="Command deck (Ctrl+K)" aria-label="Open command deck">⌘K</button>
       <button id="panels-toggle" type="button" aria-label="Toggle panels" aria-expanded="false">PANELS</button>
-      <a id="home-link" href="https://deadplug.digital" target="_blank" rel="noopener" title="return to the broadcast">CH.404</a>
+      <a id="home-link" href="https://deadplug.digital" target="_blank" rel="noopener" title="more from deadplug.digital">DEADPLUG</a>
     </div>
   </header>
 
@@ -69,19 +67,19 @@
       <canvas id="view"></canvas>
       <div id="edit-overlay"></div>
       <div id="drop-hint"><span>DROP IMAGE TO IMPORT</span></div>
-      <section id="launch-bay" aria-label="Start a new DEADPIXEL transmission">
-        <div class="launch-kicker">CH.404 / RASTER INTAKE</div>
+      <section id="launch-bay" aria-label="Start a new DEADPIXEL project">
+        <div class="launch-kicker">RASTER INTAKE</div>
         <h1>MAKE IT<br><em>SUFFER.</em></h1>
         <p class="launch-deck">Open an image, start clean, or dissect one of our contaminated samples.</p>
         <div class="launch-primary">
           <button type="button" data-launch="open"><b>OPEN IMAGE</b><span>PNG · JPEG · WEBP · PSD · DPX</span></button>
-          <button type="button" data-launch="new"><b>NEW CANVAS</b><span>BLANK SIGNAL</span></button>
+          <button type="button" data-launch="new"><b>NEW CANVAS</b><span>BLANK SLAB</span></button>
           <button type="button" data-launch="templates"><b>TEMPLATES</b><span>CONTAMINATED STARTERS</span></button>
         </div>
         <div class="launch-samples">
-          <button type="button" data-sample="broadcast"><i></i><b>MIDNIGHT<br>BROADCAST</b><span>sample 01</span></button>
+          <button type="button" data-sample="midnight"><i></i><b>AFTER<br>MIDNIGHT</b><span>sample 01</span></button>
           <button type="button" data-sample="xerox"><i></i><b>XEROX<br>GOSPEL</b><span>sample 02</span></button>
-          <button type="button" data-sample="signal"><i></i><b>SIGNAL<br>LOST</b><span>sample 03</span></button>
+          <button type="button" data-sample="deadpixels"><i></i><b>DEAD<br>PIXELS</b><span>sample 03</span></button>
         </div>
         <div id="launch-recents" hidden></div>
         <div class="launch-foot">DROP OR PASTE AN IMAGE ANYWHERE · NOTHING LEAVES YOUR MACHINE</div>
@@ -108,7 +106,6 @@
     <span id="st-processing" hidden>PROCESSING</span>
     <span id="st-autosave" hidden>SAVED</span>
     <span id="st-zoom">100%</span>
-    <span id="st-sig" title="signal">SIG ▮▮▮▮▯</span>
   </footer>
 </div>
 
@@ -120,7 +117,7 @@
   <div class="palette-scrim" data-palette-close></div>
   <div class="palette" role="dialog" aria-modal="true" aria-label="Command deck">
     <div class="palette-head">
-      <span>CH.404 // COMMAND DECK</span>
+      <span>COMMAND DECK</span>
       <kbd>ESC</kbd>
     </div>
     <input id="palette-input" type="text" autocomplete="off" spellcheck="false"

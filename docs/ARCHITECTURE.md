@@ -2,8 +2,8 @@
 
 DEADPIXEL is a static, local-first raster editor. There is no application
 server: the browser owns the document, the desktop shell is a local HTTP
-wrapper, and the only network calls are the update manifest and the CH.404
-network bar.
+wrapper, and the only network calls are the update manifest and
+encrypted share links.
 
 ## Module map
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Generate the 1200×630 Open Graph card in the CH.404 palette. */
+/* Generate the 1200×630 Open Graph card. */
 import { readFile, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
@@ -71,7 +71,7 @@ body {
 </style></head><body>
 <div class="grid"></div>
 <div class="top"></div>
-<div class="kicker">CH.404 // DEADPLUG.DIGITAL // TRANSMISSION</div>
+<div class="kicker">BY DEADPLUG.DIGITAL</div>
 <div class="brand">DEAD<em>PIXEL</em></div>
 <div class="deck">RASTER SURGERY SUITE.<br><b>LAYERS · PSD · SIGNAL RACK · ENCRYPTED SHARE LINKS.</b></div>
 <div class="tags">LOCAL-FIRST · NOTHING LEAVES YOUR MACHINE</div>
