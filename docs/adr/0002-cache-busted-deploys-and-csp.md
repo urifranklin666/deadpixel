@@ -12,7 +12,7 @@ the 2.0.0 `main.js` with the 2.1.0 `index.html`, which silently produced a build
 without the new boot stamp.
 
 The app is also a high-value place for a strict CSP: no inline scripts, no
-`eval`, no third-party scripts beyond the network bar, and blobs only for
+`eval`, no third-party scripts, and blobs only for
 generated images.
 
 ## Decision

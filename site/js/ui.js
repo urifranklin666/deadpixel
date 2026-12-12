@@ -23,7 +23,7 @@ setAdjustFilters(ADJUSTABLE);
 export { recipeToHash, recipeFromHash } from './recipe.js';
 
 export async function newDocDialog(app) {
-  const res = await dialog('NEW TRANSMISSION', (body) => {
+  const res = await dialog('NEW CANVAS', (body) => {
     const name = el('input'); name.type = 'text'; name.value = 'UNTITLED';
     const w = numInput(1280, 1, 8192), h = numInput(720, 1, 8192);
     const preset = el('select');
@@ -279,7 +279,7 @@ async function templateGalleryDialog(app) {
   const state = { chosen: null };
   const picked = await dialog('CONTAMINATED ARCHIVE', (body) => {
     body.appendChild(el('div', 'dlg-note',
-      'Public starters from the CH.404 archive. Opening one replaces the current document; save first if the session matters.'));
+      'Public starters from the archive. Opening one replaces the current document; save first if the session matters.'));
     if (!templates.length) {
       body.appendChild(el('div', 'dlg-note', 'The archive is empty. Someone probably unplugged it.'));
       return state;
@@ -334,7 +334,7 @@ async function shareDialog(app) {
     toast('SHARING NEEDS A NETWORK — THE PROJECT STAYS LOCAL', true);
     return;
   }
-  const ttlHours = await dialog('SHARE TRANSMISSION', (body) => {
+  const ttlHours = await dialog('SHARE PROJECT', (body) => {
     body.appendChild(el('div', 'dlg-note',
       'Encrypts this project in the browser, uploads ciphertext, and returns a link. ' +
       'The key stays in the URL fragment and never reaches the server. Anyone with the link ' +
@@ -455,7 +455,7 @@ function aboutDialog() {
     body.appendChild(el('div', 'about-osd', 'LOCAL-FIRST IMAGE EDITOR · v' + APP_VERSION + ' · BUILD ' + BUILD_ID));
     body.appendChild(el('div', 'dlg-note',
       'A full-blooded editor running entirely in your browser — layer groups, masks, clipping masks and blend modes included. Nothing you make here leaves your machine unless you deliberately create an encrypted share link; even then the server only stores ciphertext. No accounts, no telemetry. Just you and the pixels.<br><br>' +
-      'By <a href="https://deadplug.digital" target="_blank" rel="noopener">deadplug.digital</a> · CH.404'));
+      'By <a href="https://deadplug.digital" target="_blank" rel="noopener">deadplug.digital</a>'));
   }, [{ label: 'Close', primary: true, value: () => true }]);
 }
 function shortcutsDialog() {
@@ -568,7 +568,7 @@ export async function checkForUpdates(silent = false) {
     if (!response.ok) throw new Error('update endpoint unavailable');
     const release = await response.json();
     if (!newerVersion(release.version, APP_VERSION)) { if (!silent) toast('DEADPIXEL IS CURRENT · v' + APP_VERSION); return false; }
-    dialog('NEW TRANSMISSION · v' + release.version, body => body.append(el('div', 'dlg-note', (release.notes || []).map(note => '• ' + note).join('<br>'))), [
+    dialog('WHAT CHANGED · v' + release.version, body => body.append(el('div', 'dlg-note', (release.notes || []).map(note => '• ' + note).join('<br>'))), [
       { label: 'Later' }, { label: 'Open Release', primary: true, value: () => { window.open(release.url, '_blank', 'noopener'); return true; } },
     ]);
     return true;

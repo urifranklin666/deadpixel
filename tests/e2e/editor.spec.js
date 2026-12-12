@@ -24,8 +24,8 @@ test.afterEach(async ({ page }) => {
 });
 
 test('sample, brush stroke, undo, and redo form a complete editing flow', async ({ page }) => {
-  await page.getByRole('button', { name: /MIDNIGHT BROADCAST/ }).click();
-  await expect(page.locator('#doc-title')).toContainText('BROADCAST');
+  await page.getByRole('button', { name: /AFTER MIDNIGHT/ }).click();
+  await expect(page.locator('#doc-title')).toContainText('AFTER MIDNIGHT');
   const canvas = page.locator('#view');
   const box = await canvas.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -40,7 +40,7 @@ test('sample, brush stroke, undo, and redo form a complete editing flow', async 
 });
 
 test('Signal Rack resolves worker processing without leaving a stale frame', async ({ page }) => {
-  await page.getByRole('button', { name: /SIGNAL LOST/ }).click();
+  await page.getByRole('button', { name: /DEAD PIXELS/ }).click();
   await page.evaluate(() => {
     const app = window.deadpixel;
     app.doc.replaceEffects([{ id: 'e2e', filter: 'noise', params: { amount: 20, mono: 1 } }], 'E2E signal', 404);
@@ -51,7 +51,7 @@ test('Signal Rack resolves worker processing without leaving a stale frame', asy
 });
 
 test('superseded Signal Rack jobs settle on the newest generation', async ({ page }) => {
-  await page.getByRole('button', { name: /SIGNAL LOST/ }).click();
+  await page.getByRole('button', { name: /DEAD PIXELS/ }).click();
   await page.evaluate(() => {
     const app = window.deadpixel;
     for (let amount = 5; amount <= 35; amount += 5) {
@@ -65,7 +65,7 @@ test('superseded Signal Rack jobs settle on the newest generation', async ({ pag
 });
 
 test('synchronous export invalidates pending preview and exports a complete frame', async ({ page }) => {
-  await page.getByRole('button', { name: /SIGNAL LOST/ }).click();
+  await page.getByRole('button', { name: /DEAD PIXELS/ }).click();
   const result = await page.evaluate(async () => {
     const app = window.deadpixel;
     app.doc.effects = [{ id: 'export', filter: 'gaussian-blur', params: { radius: 20 } }];
@@ -477,7 +477,7 @@ test('Signal Rack controls add and recall an active-layer recipe', async ({ page
 });
 
 test('autosave rotates recovery records and restores the newest one', async ({ page }) => {
-  await page.getByRole('button', { name: /MIDNIGHT BROADCAST/ }).click();
+  await page.getByRole('button', { name: /AFTER MIDNIGHT/ }).click();
   const recovered = await page.evaluate(async () => {
     const io = await import('/js/io.js');
     await io.clearAutosave();
@@ -499,7 +499,7 @@ test('autosave rotates recovery records and restores the newest one', async ({ p
 });
 
 test('native project save writes through a file handle', async ({ page }) => {
-  await page.getByRole('button', { name: /MIDNIGHT BROADCAST/ }).click();
+  await page.getByRole('button', { name: /AFTER MIDNIGHT/ }).click();
   const result = await page.evaluate(async () => {
     const writes = [];
     const handle = {
@@ -514,7 +514,7 @@ test('native project save writes through a file handle', async ({ page }) => {
 });
 
 test('painted Signal Rack masks survive a DPX round trip', async ({ page }) => {
-  await page.getByRole('button', { name: /MIDNIGHT BROADCAST/ }).click();
+  await page.getByRole('button', { name: /AFTER MIDNIGHT/ }).click();
   const result = await page.evaluate(async () => {
     const app = window.deadpixel, io = await import('/js/io.js');
     const id = app.doc.createSignalMask(false), mask = app.doc.signalMasks.get(id);
@@ -529,7 +529,7 @@ test('painted Signal Rack masks survive a DPX round trip', async ({ page }) => {
 });
 
 test('Signal Rack reuses unchanged module stages', async ({ page }) => {
-  await page.getByRole('button', { name: /MIDNIGHT BROADCAST/ }).click();
+  await page.getByRole('button', { name: /AFTER MIDNIGHT/ }).click();
   const result = await page.evaluate(async () => {
     const app = window.deadpixel, filters = await import('/js/filters.js');
     app.doc.effects = [
@@ -552,7 +552,7 @@ test('local project settings and update controls are exposed', async ({ page }) 
 });
 
 test('painted masks can be edited directly over the document view', async ({ page }) => {
-  await page.getByRole('button', { name: /MIDNIGHT BROADCAST/ }).click();
+  await page.getByRole('button', { name: /AFTER MIDNIGHT/ }).click();
   const painted = await page.evaluate(() => {
     const app = window.deadpixel, id = app.doc.createSignalMask(false), alpha = app.doc.signalMasks.get(id); alpha.fill(0);
     app.beginMaskPainting(id); app.brush.size = 30; app._dabMask({ x: 20, y: 20 }, false); app._commitMaskPaint(true);
@@ -1314,7 +1314,7 @@ test('share links encrypt before upload and return a keyed link', async ({ page 
     JSON.parse(localStorage.getItem('deadpixel.shares') || '[]').length)).toBe(0);
 });
 
-test('the shared-transmission viewer decrypts and renders a read-only copy', async ({ page }) => {
+test('the shared-project viewer decrypts and renders a read-only copy', async ({ page }) => {
   const id = 'B'.repeat(22);
   const data = await page.evaluate(async () => {
     const app = window.deadpixel;
@@ -1424,7 +1424,7 @@ test('the template archive opens a starter without leaving the editor', async ({
   await expect(page.locator('.template-card')).toHaveCount(6);
   await expect(page.locator('.template-link')).toHaveCount(6);
   await page.locator('.template-card').first().click();
-  await expect(page.locator('#doc-title')).toContainText('MIDNIGHT BROADCAST');
+  await expect(page.locator('#doc-title')).toContainText('AFTER MIDNIGHT');
   await expect.poll(() => page.evaluate(() => window.deadpixel.doc.width)).toBe(1280);
   await expect.poll(() => page.evaluate(() => window.deadpixel.doc.height)).toBe(800);
 });
@@ -2174,7 +2174,7 @@ test('export scale doubles the flattened PNG', async ({ page }) => {
 test('a template deep link opens the starter and clears the query', async ({ page }) => {
   await page.goto('/?template=signal-lost');
   await page.waitForSelector('#app:not([hidden])');
-  await expect.poll(() => page.evaluate(() => window.deadpixel.doc?.name)).toBe('SIGNAL LOST');
+  await expect.poll(() => page.evaluate(() => window.deadpixel.doc?.name)).toBe('DEAD PIXELS');
   expect(page.url()).not.toContain('template=');
   await expect.poll(() => page.evaluate(() => window.deadpixel.doc.width)).toBe(1280);
 });
@@ -2311,4 +2311,17 @@ test('crop to selection is one undo step and restores the selection', async ({ p
   expect(result.undone.index).toBe(result.before.entries - 1);
   expect(result.undone.selected).toBe(true);
   expect(result.undone.bounds).toEqual({ x: 8, y: 8, w: 32, h: 24 });
+});
+
+test('the editor loads nothing from another site and has no network bar', async ({ page }) => {
+  const outside = [];
+  page.on('request', (request) => { const url = new URL(request.url()); if (/^https?:$/.test(url.protocol) && url.hostname !== '127.0.0.1' && url.hostname !== 'localhost') outside.push(request.url()); });
+  await page.goto('/');
+  await page.waitForSelector('#app:not([hidden])');
+  await page.waitForTimeout(800);
+  expect(outside).toEqual([]);
+  await expect(page.locator('#sg-bar')).toHaveCount(0);
+  const gap = await page.evaluate(() => innerHeight - document.querySelector('#app').getBoundingClientRect().height);
+  expect(Math.abs(gap)).toBeLessThan(1);
+  expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/CH\.?\s?404|TRANSMISSION/i);
 });

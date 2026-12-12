@@ -12,10 +12,10 @@ const OUT = 'site/templates';
 const templates = [
   {
     id: 'midnight-broadcast',
-    name: 'MIDNIGHT BROADCAST',
-    description: 'The flagship bumper: condensed type, a red rule, and a watch instruction.',
-    tags: ['broadcast', 'bumper', 'type'],
-    sample: 'broadcast',
+    name: 'AFTER MIDNIGHT',
+    description: 'The flagship: condensed type, a red rule, and bad advice.',
+    tags: ['card', 'type'],
+    sample: 'midnight',
   },
   {
     id: 'xerox-gospel',
@@ -26,10 +26,10 @@ const templates = [
   },
   {
     id: 'signal-lost',
-    name: 'SIGNAL LOST',
-    description: 'Corrupted transmission card. Use it for outage stings and dead-air slates.',
-    tags: ['broadcast', 'glitch', 'slate'],
-    sample: 'signal',
+    name: 'DEAD PIXELS',
+    description: 'Failure card. Use it for outages, apologies, and things that broke.',
+    tags: ['card', 'glitch', 'type'],
+    sample: 'deadpixels',
   },
   {
     id: 'poster-18x24',
@@ -95,13 +95,13 @@ try {
           ctx.fillText('DEAD', 180, 240); ctx.fillText('PIXEL', 180, 560);
           ctx.fillStyle = '#ff2233'; ctx.fillRect(180, 930, 520, 18);
           ctx.fillStyle = '#9b9b9b'; ctx.font = '64px VT323';
-          ctx.fillText('TRIM SAFE / CH.404', 180, 1000);
+          ctx.fillText('TRIM SAFE / CUT HERE', 180, 1000);
         } else if (def.kind === 'story') {
           ctx.fillStyle = '#eaeaea'; ctx.font = '900 180px "Big Shoulders"'; ctx.textBaseline = 'top';
-          ctx.fillText('NO', 90, 160); ctx.fillText('SIGNAL', 90, 330);
+          ctx.fillText('LOOK', 90, 160); ctx.fillText('CLOSER', 90, 330);
           ctx.fillStyle = '#ff2233'; ctx.fillRect(0, h - 320, w, 320);
           ctx.fillStyle = '#050505'; ctx.font = '56px VT323';
-          ctx.fillText('VERTICAL TRANSMISSION / CH.404', 90, h - 240);
+          ctx.fillText('SAFE ZONE / NOTHING ELSE IS', 90, h - 240);
           ctx.strokeStyle = 'rgba(234,234,234,.25)'; ctx.lineWidth = 2;
           for (let y = 720; y < h - 360; y += 60) { ctx.beginPath(); ctx.moveTo(90, y); ctx.lineTo(90 + (y % 180 ? 24 : 48), y); ctx.stroke(); }
         } else if (def.kind === 'sticker') {

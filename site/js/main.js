@@ -10,6 +10,7 @@ import { APP_VERSION } from './version.js';
 import { decryptShare } from './share.js';
 
 const $ = (s) => document.querySelector(s);
+const SAMPLE_NAMES = { midnight: 'AFTER MIDNIGHT', xerox: 'XEROX GOSPEL', deadpixels: 'DEAD PIXELS' };
 
 /* Stamp the build everywhere the shell shows it, before the boot lines fade. */
 window.DEADPIXEL_VERSION = APP_VERSION;
@@ -115,11 +116,11 @@ class App {
   newDoc(w, h, opts) {
     const doc = new Doc(w, h, opts);
     this.attachDoc(doc);
-    this.toast('NEW TRANSMISSION ' + w + '×' + h);
+    this.toast('NEW CANVAS ' + w + '×' + h);
   }
   openSample(kind) {
     const W = 1280, H = 800;
-    this.newDoc(W, H, { name: kind.toUpperCase(), bg: '#050505' });
+    this.newDoc(W, H, { name: SAMPLE_NAMES[kind] || 'SAMPLE', bg: '#050505' });
     const l = this.doc.activeLayer, c = l.ctx;
     c.fillStyle = '#050505'; c.fillRect(0, 0, W, H);
     c.strokeStyle = 'rgba(255,34,51,.18)'; c.lineWidth = 1;
@@ -130,21 +131,21 @@ class App {
       c.fillStyle = '#d8d2d3'; c.fillRect(70, 70, W - 140, H - 140);
       c.fillStyle = '#050505'; c.fillText('COPY', 105, 92); c.fillText('OF A', 105, 260); c.fillText('GHOST', 105, 428);
       c.fillStyle = '#ff2233'; c.fillRect(850, 70, 18, H - 140);
-    } else if (kind === 'signal') {
+    } else if (kind === 'deadpixels') {
       c.fillStyle = '#ff2233'; c.fillRect(0, 510, W, 130);
-      c.fillStyle = '#d8d2d3'; c.fillText('NO', 85, 100); c.fillText('SIGNAL', 85, 270);
-      c.fillStyle = '#050505'; c.font = '32px VT323'; c.fillText('TRANSMISSION CORRUPTED / CH.404', 90, 550);
+      c.fillStyle = '#d8d2d3'; c.fillText('DEAD', 85, 100); c.fillText('PIXELS', 85, 270);
+      c.fillStyle = '#050505'; c.font = '32px VT323'; c.fillText('IMAGE COULD NOT BE SAVED / NEITHER COULD YOU', 90, 550);
     } else {
       c.fillStyle = '#d8d2d3'; c.fillText('AFTER', 75, 100); c.fillStyle = '#ff2233'; c.fillText('MIDNIGHT', 75, 280);
       c.strokeStyle = '#ff2233'; c.lineWidth = 8; c.strokeRect(75, 500, 880, 130);
-      c.font = '28px VT323'; c.fillStyle = '#d8d2d3'; c.fillText('UNLICENSED TRANSMISSION / KEEP WATCHING', 105, 545);
+      c.font = '28px VT323'; c.fillStyle = '#d8d2d3'; c.fillText('NO ANESTHETIC / KEEP CUTTING', 105, 545);
     }
     l.name = 'CONTAMINATED SAMPLE';
     this.doc.changed(); this.doc.dirty = false; this.refreshTitle(); this.requestRender();
   }
   refreshTitle() {
     const t = $('#doc-title');
-    if (!this.doc) { t.textContent = 'NO SIGNAL'; return; }
+    if (!this.doc) { t.textContent = 'NO PATIENT'; return; }
     t.textContent = this.doc.name + '.DPX';
     t.classList.toggle('dirty', this.doc.dirty);
   }
@@ -985,7 +986,7 @@ async function boot() {
     if (!window.__dpBooted) { app._pendingUpdate = registration; return; }
     if (app._updateOffered) return;
     app._updateOffered = true;
-    UI.dialog('NEW TRANSMISSION READY', (body) => {
+    UI.dialog('NEW BUILD READY', (body) => {
       body.appendChild(el2('div', 'dlg-note',
         'A newer build is already cached on this machine. Reload to cross over. ' +
         'Your document stays put — autosave keeps the current frame.'));
@@ -1073,18 +1074,18 @@ async function boot() {
     const id = new URLSearchParams(location.search).get('share');
     if (!id) return;
     const key = location.hash.replace(/^#/, '');
-    if (!key) { app.toast('SHARED TRANSMISSION HAS NO KEY', true); return; }
+    if (!key) { app.toast('SHARED PROJECT HAS NO KEY', true); return; }
     try {
-      app.toast('OPENING SHARED TRANSMISSION…');
+      app.toast('OPENING SHARED PROJECT…');
       const response = await fetch('/v1/share/' + id + '?t=' + Date.now(), { cache: 'no-store' });
-      if (!response.ok) throw new Error(response.status === 410 ? 'SHARED TRANSMISSION EXPIRED' : 'SHARED TRANSMISSION GONE');
+      if (!response.ok) throw new Error(response.status === 410 ? 'SHARED PROJECT EXPIRED' : 'SHARED PROJECT GONE');
       const bytes = await decryptShare(new Uint8Array(await response.arrayBuffer()), key);
       const doc = await openDpx(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
       app.attachDoc(doc);
       history.replaceState(null, '', location.pathname);
-      app.toast('SHARED TRANSMISSION OPENED — SAVE YOUR COPY');
+      app.toast('SHARED PROJECT OPENED — SAVE YOUR COPY');
     } catch (error) {
-      app.toast(error?.message || 'SHARED TRANSMISSION COULD NOT OPEN', true);
+      app.toast(error?.message || 'SHARED PROJECT COULD NOT OPEN', true);
     }
   };
 
@@ -1178,7 +1179,7 @@ async function boot() {
       const recents = await listRecentProjects();
       if (recents.length) {
         recentHost.hidden = false;
-        recentHost.replaceChildren(el2('div', 'launch-kicker', 'RECENT TRANSMISSIONS'));
+        recentHost.replaceChildren(el2('div', 'launch-kicker', 'RECENT PROJECTS'));
         for (const record of recents) {
           const item = el2('div', 'recent-project'), button = el2('button', 'recent-open', null), pin = el2('button', 'recent-pin', record.pinned ? '★' : '☆'), forget = el2('button', 'recent-forget', '×');
           button.type = pin.type = forget.type = 'button'; button.textContent = record.alias || record.name;

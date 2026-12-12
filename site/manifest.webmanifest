@@ -1,7 +1,7 @@
 {
   "name": "DEADPIXEL — raster surgery suite",
   "short_name": "DEADPIXEL",
-  "description": "A full-blooded image editor in your browser. Layers, brushes, filters, rituals. A deadplug.digital transmission.",
+  "description": "A full-blooded image editor in your browser. Layers, brushes, filters, rituals. By deadplug.digital.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

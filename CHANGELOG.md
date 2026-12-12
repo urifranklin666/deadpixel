@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.40.0
+
+### Removed
+
+- The network bar is gone. The editor no longer loads it, its fonts, or anything else from another site, and the content policy no longer allows it.
+
+### Changed
+
+- The interface drops the channel and transmission wording. New canvases, shared projects, and recent projects are called what they are.
+- Two starters and their rituals have new names: AFTER MIDNIGHT and DEAD PIXELS. Links to the old ones still open.
+- The intake line no longer runs into the headline on the start screen.
+
 ## 2.39.0
 
 ### Changed

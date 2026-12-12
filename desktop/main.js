@@ -34,7 +34,7 @@ function serve() {
         "style-src 'self'",
         "img-src 'self' blob: data:",
         "font-src 'self'",
-        "connect-src 'self' https://deadplug.digital https://deadpixel.deadplug.digital",
+        "connect-src 'self' https://deadpixel.deadplug.digital",
         "worker-src 'self' blob:",
         "manifest-src 'self'",
         "media-src 'self' blob:",

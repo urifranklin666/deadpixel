@@ -1,4 +1,4 @@
-/* DEADPIXEL shared-transmission viewer — decrypts in the browser and renders
+/* DEADPIXEL shared-project viewer — decrypts in the browser and renders
    the flattened project. Read-only: download the .dpx to edit it locally. */
 import { openDpx } from './io.js';
 import { decryptShare, shareIdFromPath } from './share.js';
@@ -36,7 +36,7 @@ function fitCanvas(source) {
 async function boot() {
   const id = shareIdFromPath();
   const keyText = location.hash.replace(/^#/, '');
-  if (!id) { setStatus('NO TRANSMISSION ID', 'This link is malformed.', true); return; }
+  if (!id) { setStatus('NO PROJECT ID', 'This link is malformed.', true); return; }
   if (!keyText) { setStatus('KEY MISSING', 'The fragment with the decryption key is not in this link.', true); return; }
 
   setStatus('DECRYPTING…', 'The server only ever saw ciphertext.');
@@ -44,11 +44,11 @@ async function boot() {
   try {
     response = await fetch('/v1/share/' + id + '?t=' + Date.now(), { cache: 'no-store' });
   } catch (_) {
-    setStatus('SIGNAL LOST', 'The share service is unreachable.', true);
+    setStatus('NO CONNECTION', 'The share service is unreachable.', true);
     return;
   }
   if (!response.ok) {
-    setStatus(response.status === 410 ? 'TRANSMISSION EXPIRED' : 'TRANSMISSION GONE',
+    setStatus(response.status === 410 ? 'LINK EXPIRED' : 'PROJECT GONE',
       response.status === 410 ? 'The link passed its expiry and the ciphertext was destroyed.' : 'This share does not exist or was deleted.', true);
     return;
   }
@@ -59,7 +59,7 @@ async function boot() {
   try {
     bytes = await decryptShare(payload, keyText);
   } catch (_) {
-    setStatus('KEY REJECTED', 'The fragment does not decrypt this transmission.', true);
+    setStatus('KEY REJECTED', 'The fragment does not decrypt this project.', true);
     return;
   }
 
@@ -67,7 +67,7 @@ async function boot() {
   try {
     doc = await openDpx(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
   } catch (_) {
-    setStatus('CORRUPT TRANSMISSION', 'The decrypted payload is not a valid .dpx project.', true);
+    setStatus('CORRUPT PROJECT', 'The decrypted payload is not a valid .dpx project.', true);
     return;
   }
 

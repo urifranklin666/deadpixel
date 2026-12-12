@@ -19,9 +19,9 @@
 }
 
 :root {
-  /* accent is the network signal red (--sg-live); --red is kept as an alias
+  /* --red is kept as an alias of the accent
      because JS sets inline colors through it (rec light, options bar title, …) */
-  --accent: var(--sg-live, #ff3428);
+  --accent: #ff3428;
   --red: var(--accent);
   --accent-dim: #b3241c;
   --chrome: #2d2d2d;      /* menubar / options bar / status bar / toolbar */
@@ -86,9 +86,7 @@ body {
 /* --------------------------------------------------------------------------
    frame
    -------------------------------------------------------------------------- */
-#app { display: flex; flex-direction: column; height: calc(100vh - var(--sg-bar-h, 32px)); height: calc(100svh - var(--sg-bar-h, 32px)); }
-/* Collapsed strip is 4px tall; --sg-bar-h stays 32px, so size the frame to the real bar. */
-body:has(#sg-bar[data-sg-collapsed="true"]) #app { height: calc(100vh - 4px); height: calc(100svh - 4px); }
+#app { display: flex; flex-direction: column; height: 100vh; height: 100svh; }
 #damage-dock { display: none; }
 
 #menubar {
@@ -584,7 +582,6 @@ option { background: var(--input); color: var(--ink); }
 .st-spacer { flex: 1; }
 #st-hint { overflow: hidden; text-overflow: ellipsis; }
 #st-zoom, #st-pos, #st-size { color: var(--ink); font-family: var(--mono); font-size: 10.5px; }
-#st-sig { color: #5a5a5a; }
 #st-processing { color: var(--accent); letter-spacing: .08em; animation: procblink .8s steps(2) infinite; }
 #st-autosave { color: var(--ink-dim); }
 #st-autosave.err { color: #d05050; }
@@ -801,7 +798,7 @@ kbd {
 }
 
 /* --------------------------------------------------------------------------
-   shared-transmission viewer
+   shared-project viewer
    -------------------------------------------------------------------------- */
 body.share-page {
   overflow: auto;
@@ -909,3 +906,6 @@ body.share-error #share-title { color: var(--accent); }
 .palette-item.off { opacity: .46; }
 .palette-item.off .p-group { color: #a35a55; }
 .palette-item.off .p-key { color: #5f5f5f; }
+
+/* keep the intake line clear of the headline */
+#launch-bay > .launch-kicker { margin-bottom: 14px; }
