@@ -48,9 +48,7 @@ browser zero-days (report those upstream).
 
 ## Operational notes
 
-The production deploy runner is a separate `deadpixel-deploy` user on
-`deadplugdigital` with narrow sudoers rules (`systemctl reload nginx`,
-`systemctl restart deadpixel-share`) and group write access to the site and
-service directories. The share service runs as `deadpixel-share` with
-`ProtectSystem=strict`, `ProtectHome=true`, and write access only to
-`/srv/deadpixel-shares`. It runs only tag and manual release jobs.
+The site is deployed by hand from the operator's workstation over SSH; GitHub
+Actions has no access to the server. The share service runs in a container as an
+unprivileged user with a read-only filesystem, no capabilities, no internet
+access, and write access only to the share disk.

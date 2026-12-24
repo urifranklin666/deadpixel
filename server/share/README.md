@@ -16,7 +16,7 @@ SHARE_DIR=/tmp/deadpixel-shares PORT=8792 ALLOWED_ORIGIN=http://127.0.0.1:4173 \
 | Env | Default | Meaning |
 |---|---|---|
 | `PORT` | `8792` | listen port |
-| `HOST` | `127.0.0.1` | bind address; nginx proxies from localhost |
+| `HOST` | `127.0.0.1` | bind address; production sets `0.0.0.0` inside a private Docker network |
 | `SHARE_DIR` | `/srv/deadpixel-shares` | ciphertext directory |
 | `MAX_BYTES` | 64 MiB | per-upload cap (Cloudflare's free limit is 100 MiB) |
 | `MAX_TOTAL_BYTES` | 20 GiB | storage quota |
@@ -37,21 +37,11 @@ rate-limited per client IP (30/hour by default) using `CF-Connecting-IP`.
 
 ## Deploy
 
-1. `useradd --system --home /srv/deadpixel-shares --shell /usr/sbin/nologin deadpixel-share`
-2. `install -d -o deadpixel-deploy -g deadpixel-share -m 0750 /opt/deadpixel-share`
-3. copy `app.mjs` and `server.mjs` to `/opt/deadpixel-share`
-4. install `deploy/deadpixel-share.service` in `/etc/systemd/system`, then
-   `systemctl daemon-reload && systemctl enable --now deadpixel-share`
-5. include `deploy/nginx-deadpixel-share.conf` in the site vhost, `nginx -t`,
-   `systemctl reload nginx`
-6. allow the deploy runner to restart the unit:
-   `deadpixel-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart deadpixel-share`
-7. install `deploy/deadpixel-share-health` in `/usr/local/bin` and the
-   `.service`/`.timer` in `/etc/systemd/system`, then
-   `systemctl enable --now deadpixel-share-health.timer`
-
-The release workflow syncs `server/share/` into `/opt/deadpixel-share` and
-restarts the unit after the site deploy.
+Production runs this in the `deadpixel-share` container described in
+[`deploy/compose.yaml`](../../deploy/compose.yaml), with
+[`deploy/Caddyfile`](../../deploy/Caddyfile) proxying `/v1/` to it. The deploy
+script copies `app.mjs` and `server.mjs` and restarts the container. See
+[`docs/OPERATIONS.md`](../../docs/OPERATIONS.md).
 
 ## Limits
 

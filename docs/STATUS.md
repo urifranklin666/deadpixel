@@ -14,16 +14,16 @@ As of 2026-11-29.
 | Area | State |
 |---|---|
 | Version/build truth | `package.json` → generated runtime, manifest, SW cache, lockfiles; CI gate |
-| Delivery | cache-busted `dist/`, atomic release dirs, tag deploy on the R630 runner, rollback |
+| Delivery | cache-busted `dist/`, manual scripted deploy, rollback by tag |
 | Shell | command deck, document-only state, accurate shortcuts, command palette over presets |
 | Offline | versioned SW, update prompt, flatline screen, crash log in diagnostics |
-| Security | strict CSP, HSTS, `noindex`/robots guards, security.txt, isolated deploy user |
+| Security | strict CSP, HSTS, `noindex`/robots guards, security.txt, no server access from CI |
 | Export | PNG/JPEG/WebP/PSD, 1×/2×/4×, selection crop, layer ZIP, copy merged |
 | PSD | flattened import (8/16-bit RGB/grayscale, raw/RLE) and flattened export |
 | Sharing | AES-GCM links, ciphertext-only service, TTL/quota/rate limits, revoke ledger, viewer, editor handoff |
 | Templates | six public starters, previews, gallery, `?template=<id>` links |
 | Extension points | validated registries for filters/tools/actions/exporters/importers; command metadata; v1→v4 `.dpx` migrations |
-| Ops | share health timer, Discord failure alerts, operations runbook, monitoring |
+| Ops | operations runbook; uptime alerts not yet rebuilt on the new host |
 | Quality | 72 unit tests, 57 browser tests, syntax gate, performance budgets |
 
 ## Known limits

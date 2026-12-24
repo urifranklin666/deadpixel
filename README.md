@@ -39,30 +39,24 @@ npm run version         # site/js/version.js, site/version.json, SW cache, lockf
 npm run version:check   # CI gate: fails when anything drifted
 ```
 
-The deploy job restamps build metadata (`BUILD_ID`, `SW_CACHE`) on the server,
+The deploy script restamps build metadata (`BUILD_ID`, `SW_CACHE`),
 so the cache name always matches the commit that is actually live.
 
 ## Deployment
 
-Production is `https://deadpixel.deadplug.digital`, served by nginx on the
-`deadplugdigital` host behind a Cloudflare tunnel. GitHub Pages is retired; the
-legacy `gh-pages` mirror was removed. `npm run build` writes
-`dist/` with a `?v=<version>-<sha>` query on every local module, stylesheet,
-worker, and font so the edge cannot pair a new document with stale code.
-Releases are atomic: `site-deploy` rsyncs `dist/` into
-`/srv/www/deadpixel.deadplug.digital/releases/<UTC>` and flips the `current`
-symlink. `site-rollback` reverses it; the last five releases are kept.
+Production is `https://deadpixel.deadplug.digital`, also served at
+`https://deadplug.digital/deadpixel/`, by Caddy behind a Cloudflare tunnel.
+`npm run build` writes `dist/` with a `?v=<version>-<sha>` query on every local
+module, stylesheet, worker, and font so the edge cannot pair a new document with
+stale code.
 
 Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`: verification, the
-Windows installer, the GitHub release, and the site deploy on the repo's
-self-hosted `deadpixel` runner. The same job syncs `server/share/` into
-`/opt/deadpixel-share` and restarts the `deadpixel-share` unit. nginx proxies
-`/v1/` to it and serves `/s/<id>` from `share.html`. Pull requests and `master`
-run CI only.
+Windows installer, and the GitHub release. The site is deployed separately, by
+hand, so GitHub needs no access to the server. Pull requests and `master` run CI
+only.
 
-Host, runner, header, monitoring, and rollback details live in
+Host, header, deploy, and rollback details live in
 [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
-
 
 ## Project format
 

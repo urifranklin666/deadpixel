@@ -1,0 +1,54 @@
+# Reference copy of the production routes. The editor is served at its own
+# subdomain and at https://deadplug.digital/deadpixel/.
+{
+	auto_https off
+	admin off
+}
+(deadpixel_files) {
+	root * /srv/deadpixel.deadplug.digital
+	encode zstd gzip
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Cache-Control "no-cache, no-transform"
+	}
+	file_server
+}
+(deadpixel_api) {
+	handle /v1/* {
+		request_body {
+			max_size 65MB
+		}
+		reverse_proxy deadpixel-share:8792
+	}
+}
+http://deadpixel.deadplug.digital {
+	import deadpixel_api
+	@viewer path_regexp ^/s/[A-Za-z0-9_-]{16,64}/?$
+	handle @viewer {
+		rewrite * /share.html
+		import deadpixel_files
+	}
+	handle {
+		header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		import deadpixel_files
+	}
+}
+
+http://deadplug.digital {
+	redir /deadpixel /deadpixel/ 308
+	import deadpixel_api
+	handle_path /deadpixel/* {
+		import deadpixel_files
+	}
+	# Links the editor makes from the site root, when used at /deadpixel/
+	redir /s/* https://deadpixel.deadplug.digital{uri} 302
+	@editorlink {
+		path /
+		expression `{query}.startsWith("template=") || {query}.startsWith("share=")`
+	}
+	redir @editorlink https://deadpixel.deadplug.digital{uri} 302
+	# The deadplug.digital landing page follows in its own handle block.
+}

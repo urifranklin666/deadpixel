@@ -1,0 +1,38 @@
+# Reference copy of the production containers for deadpixel.deadplug.digital.
+# Caddy also serves other sites on the same host; only the parts that matter
+# here are shown. cloudflared runs beside it and forwards both hostnames to
+# http://caddy:80.
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites:/srv:ro
+    networks: [default, share]
+  deadpixel-share:
+    image: node:22-bookworm-slim
+    restart: unless-stopped
+    user: "1000:1000"
+    command: node /app/server.mjs
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8792"
+      SHARE_DIR: /data
+      ALLOWED_ORIGIN: https://deadpixel.deadplug.digital
+    volumes:
+      - ./deadpixel-share:/app:ro
+      # Own disk, not backed up on purpose. Refuse to start if it is not mounted.
+      - type: bind
+        source: /srv/deadpixel-shares/data
+        target: /data
+        bind: {create_host_path: false}
+    networks: [share]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 100
+networks:
+  share:
+    internal: true

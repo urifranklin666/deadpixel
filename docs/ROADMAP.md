@@ -8,7 +8,7 @@ the intent and the order.
 - [x] Single source of version/build metadata
 - [x] CI: unit, browser, benchmark, version truth
 - [x] Tag release pipeline: Windows installer + GitHub release + atomic deploy
-- [x] Isolated self-hosted deploy runner on the R630
+- [x] Isolated self-hosted deploy runner on the R630 (retired 2026-12-23; deploys are now a manual script)
 - [x] Offline-safe boot
 - [x] Update-safe service worker with an explicit reload prompt
 - [x] Crash log in diagnostics
