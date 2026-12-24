@@ -12,8 +12,13 @@
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
-		Cache-Control "no-cache, no-transform"
 	}
+	# no-transform keeps Cloudflare from editing pages. It also turns off
+	# compression, so it is only for the small HTML files.
+	@page path / *.html
+	header @page Cache-Control "no-cache, no-transform"
+	@asset not path / *.html
+	header @asset Cache-Control "no-cache"
 	file_server
 }
 (deadpixel_api) {

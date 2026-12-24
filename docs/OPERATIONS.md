@@ -67,7 +67,8 @@ deploy-deadpixel.sh /tmp/deadpixel-rollback
 ### Cache rules
 
 Everything is `no-cache`; the build makes each asset URL unique. The share API
-sends `no-store`.
+sends `no-store`. HTML also sends `no-transform`, which stops Cloudflare
+from editing it. Do not send that for other files: it turns off compression.
 
 ### Response headers
 
