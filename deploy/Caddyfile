@@ -15,9 +15,9 @@
 	}
 	# no-transform keeps Cloudflare from editing pages. It also turns off
 	# compression, so it is only for the small HTML files.
-	@page path / *.html
+	@page path / *.html /s/*
 	header @page Cache-Control "no-cache, no-transform"
-	@asset not path / *.html
+	@asset not path / *.html /s/*
 	header @asset Cache-Control "no-cache"
 	file_server
 }
