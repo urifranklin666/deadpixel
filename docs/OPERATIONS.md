@@ -1,113 +1,124 @@
 # Operations
 
-Production for `deadpixel.deadplug.digital` is a static nginx release plus one
-small Node service on the `deadplugdigital` host (a 24-core R630 on the
-tailnet), behind a Cloudflare tunnel. There is no application server for the
-editor itself.
+Production for `deadpixel.deadplug.digital` is a static build served by Caddy
+plus one small Node service, both in Docker on a single web VM behind a
+Cloudflare tunnel. There is no application server for the editor itself.
+
+This replaced the nginx, systemd, and self-hosted runner setup on 2026-12-23.
 
 ## Topology
 
-| Piece | Where |
+| Piece | Where (on the web VM) |
 |---|---|
-| Editor shell + templates | `/srv/www/deadpixel.deadplug.digital/current` (symlink) |
-| Release history | `/srv/www/deadpixel.deadplug.digital/releases/<UTC>` (last 5) |
-| Share service code | `/opt/deadpixel-share/{app.mjs,server.mjs}` |
-| Share ciphertext | `/srv/deadpixel-shares` (`deadpixel-share:deadpixel-share`, 0700) |
-| Share API | `127.0.0.1:8792`, proxied by nginx at `/v1/` |
+| Containers and routes | `~/stack/compose.yaml`, `~/stack/Caddyfile` |
+| Editor shell + templates | `~/stack/sites/deadpixel.deadplug.digital` |
+| Previous build | `~/stack/sites/.deadpixel.deadplug.digital.old` |
+| Share service code | `~/stack/deadpixel-share/{app.mjs,server.mjs}` |
+| Share ciphertext | `/srv/deadpixel-shares/data` (own disk, 0700) |
+| Share API | `deadpixel-share:8792`, proxied by Caddy at `/v1/` |
 | Share viewer | `/s/<id>` → `share.html` |
-| Tunnel | `cloudflared@deadplug` → `http://127.0.0.1:80` |
 
-`deadpixel.deadplug.digital` is a proxied Cloudflare record. TLS, HTTP/2, and
-DDoS handling are Cloudflare's; the origin only speaks HTTP on loopback/the
-tailnet.
+[`deploy/compose.yaml`](../deploy/compose.yaml) and
+[`deploy/Caddyfile`](../deploy/Caddyfile) are reference copies. Change them
+together with the server.
+
+TLS, HTTP/2, and DDoS handling are Cloudflare's; the origin only speaks HTTP
+inside the Docker network and on loopback.
+
+### Two addresses
+
+The same build is served at `https://deadpixel.deadplug.digital/` (canonical)
+and `https://deadplug.digital/deadpixel/`.
+
+- Browser storage is per origin, so recovery snapshots, recent projects, and
+  the share ledger do not carry over between the two.
+- The app builds `/v1/`, `/s/<id>`, and `/?template=` from the site root. On
+  `deadplug.digital`, `/v1/` reaches the same share service, and `/s/` and
+  `/?template=` redirect to the subdomain.
 
 ## Deploy
 
-`npm run build` writes `dist/` with `?v=<version>-<sha>` on every local module,
-stylesheet, worker, font, and the service-worker registration. The release
-workflow (tag `vX.Y.Z`) runs verification, builds the Windows installer,
-publishes the GitHub release, then on the self-hosted `deadpixel` runner:
+Deploys are manual, from the operator's workstation. GitHub has no access to
+the server.
 
 ```sh
-node tools/version.mjs          # stamp the tag commit
-node tools/build.mjs            # dist/ with release query strings
-site-deploy deadpixel.deadplug.digital "$GITHUB_WORKSPACE/dist"
-rsync -a --delete --chown=deadpixel-deploy:deadpixel-share --chmod=D750,F640 \
-  --exclude README.md server/share/ /opt/deadpixel-share/
-sudo -n systemctl restart deadpixel-share
+deploy-deadpixel.sh [repo folder]   # default: the local deadpixel clone
 ```
 
-`site-deploy` rsyncs into a timestamped release and flips `current` with
-`mv -T`, reloads nginx, and prunes to five releases. `site-rollback
-deadpixel.deadplug.digital` returns to the previous release.
+The script lives with the operator's private host scripts. It clones the
+latest local commit to a temporary folder, runs `tools/version.mjs` and
+`tools/build.mjs`, uploads `dist/`, swaps it into place, then copies
+`server/share/` and restarts the share container. Uncommitted changes are not
+included.
 
-The deploy runner is the isolated `deadpixel-deploy` user
-(`~/actions-runner`, labels `self-hosted`, `Linux`, `X64`, `deadpixel`). It has
-narrow sudoers rules for `systemctl reload nginx` and `systemctl restart
-deadpixel-share`, group access to `/srv/www/deadpixel.deadplug.digital` and
-`/opt/deadpixel-share`, and no other privileges. It runs only tag/manual
-release jobs; pull requests use GitHub-hosted runners.
+Pushing a `vX.Y.Z` tag runs verification, builds the Windows installer, and
+publishes the GitHub release. It does **not** update the site; run the script
+after the release is published, because the app's update notice links to it.
+
+### Rollback
+
+Deploy an older tag from a separate clone:
+
+```sh
+git clone --branch vX.Y.Z https://github.com/urifranklin666/deadpixel /tmp/deadpixel-rollback
+deploy-deadpixel.sh /tmp/deadpixel-rollback
+```
 
 ### Cache rules
 
-`/etc/nginx/conf.d/spa-cache-map.conf` defaults to `no-cache`. Only hashed
-`/a/` and `/assets/` trees are `immutable`. Do not add `add_header` inside a
-location that inherits the site headers; it silently drops the CSP and HSTS.
+Everything is `no-cache`; the build makes each asset URL unique. The share API
+sends `no-store`. HTML also sends `no-transform`, which stops Cloudflare
+from editing it. Do not send that for other files: it turns off compression.
 
 ### Response headers
 
-`/etc/nginx/snippets/deadpixel-csp.conf` (mirrored at
-`deploy/nginx-deadpixel-csp.conf`) sets CSP, Permissions-Policy, and HSTS.
-`/etc/nginx/snippets/deadpixel-share.conf` proxies `/v1/` and serves
-`/s/<id>` from `share.html`.
+Caddy sets the CSP, Permissions-Policy, and the other security headers in the
+`deadpixel_files` snippet. HSTS is sent only on the subdomain, because
+`includeSubDomains` on `deadplug.digital` would cover every other site there.
 
 ## Share service
 
-Unit: `deadpixel-share.service` (user `deadpixel-share`, `ProtectSystem=strict`,
-`ProtectHome=true`, write access only to `/srv/deadpixel-shares`, `OnFailure`
-to the Discord notifier). Health: `deadpixel-share-health.timer` every five
-minutes; it alerts once on a transition.
+The container runs as an unprivileged user with a read-only filesystem, no
+capabilities, no internet access, and write access only to the share disk. It
+refuses to start if that disk is not mounted.
 
-| Check | Command |
+| Check | Command (in `~/stack`) |
 |---|---|
 | Health | `curl -s https://deadpixel.deadplug.digital/v1/healthz` |
-| Unit | `sudo systemctl status deadpixel-share` |
-| Timer | `systemctl list-timers deadpixel-share-health.timer` |
-| Logs | `sudo journalctl -u deadpixel-share -n 50` |
-| Storage | `sudo du -sh /srv/deadpixel-shares; sudo ls /srv/deadpixel-shares | wc -l` |
+| Container | `docker compose ps deadpixel-share` |
+| Logs | `docker compose logs --tail 50 deadpixel-share` |
+| Restart | `docker compose restart deadpixel-share` |
+| Storage | `df -h /srv/deadpixel-shares` |
 
 The service stores ciphertext only. It cannot read projects, and a lost URL
 fragment cannot be recovered. Expired blobs are swept every ten minutes and on
-startup. Share blobs are deliberately **not** backed up; the service is
-ephemeral storage. The app, templates, and code are in Git.
+startup.
 
 ## Monitoring and backups
 
-- `site-uptime-check` (root cron, every 3 min) covers the public sites,
-  including deadpixel.
-- `discord-failure-notify@<unit>` fires for the share unit; the share health
-  timer covers hangs.
-- `backup-nightly` restic to the `/backup` mirror then Google Drive. It covers
-  server state, not the ephemeral share directory.
-- nginx logs rotate daily, 14 kept; journald holds unit logs.
+- There is currently no uptime check or failure alert. The old Discord alerts
+  went away with the old host.
+- Docker restarts either container if it exits.
+- The VM is backed up nightly. The share disk is deliberately excluded: shares
+  are ephemeral, and a backup would keep revoked links' data.
+- The app, templates, and code are in Git.
 
 ## Incident notes
 
-- **Share API down**: existing and new share links fail until
-  `systemctl restart deadpixel-share`. The static editor is unaffected.
-- **Bad release**: `site-rollback deadpixel.deadplug.digital`; if the service
-  changed, check out the previous tag's `server/share/` and restart the unit.
+- **Share API down**: existing and new share links fail until the container is
+  restarted. The static editor is unaffected.
+- **Bad release**: roll back as above.
+- **Caddy config change has no effect**: the admin API is off, so apply changes
+  with `docker compose up -d --force-recreate caddy`.
 - **Cloudflare serves old code**: confirm the URL carries the current
   `?v=<version>-<sha>`; the build makes every asset URL unique. Do not purge
   blindly; check `cf-cache-status` first.
 - **Service worker keeps old code**: the update dialog offers RELOAD; the
   registration URL is versioned, so a tab may need one reload.
-- **Disk pressure**: shares cap at 20 GiB and expire; templates and releases
-  are small. `resource-watchdog` alerts at 85%.
+- **Disk pressure**: shares cap at 20 GiB on a 24 GB disk and expire.
 
 ## Secrets
 
-None live in the repo. Cloudflare tunnel credentials are under
-`/etc/cloudflared` on the host; the GitHub token is in the workstation keyring;
-the runner registration is in `~/actions-runner/.runner`. Never commit
-`.env`, tokens, recordings, or share blobs.
+None live in the repo. The Cloudflare tunnel token is on the web VM and the SSH
+deploy key is on the operator's workstation. Never commit `.env`, tokens,
+recordings, or share blobs.

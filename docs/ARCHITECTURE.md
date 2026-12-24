@@ -147,8 +147,8 @@ the desktop manifests. `tools/build.mjs` copies `site/` to `dist/` and appends
 `?v=<version>-<sha>` to every local module, stylesheet, worker, and font so an
 edge cache cannot mix releases.
 
-Production is nginx on `deadplugdigital` behind a Cloudflare tunnel. Deploys are
-atomic release directories with a `current` symlink. The service worker
+Production is Caddy behind a Cloudflare tunnel. Deploys build a clean clone and
+swap the finished folder into place. The service worker
 precaches a versioned shell, waits for the operator to accept an update, and
 uses network-first navigation and cache-first immutable assets.
 

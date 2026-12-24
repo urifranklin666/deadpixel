@@ -27,7 +27,7 @@ npm run bench
 3. Run `npm run version` and commit the generated files.
 4. `npm run version:check` must pass.
 
-The release workflow re-stamps build metadata on the server, so committed
+The deploy script re-stamps build metadata, so committed
 build ids are allowed to lag.
 
 ## Tests
