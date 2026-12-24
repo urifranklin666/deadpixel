@@ -25,10 +25,9 @@ generated images.
 3. Production sends a strict CSP from nginx and the Electron shell:
    `default-src 'self'`, no inline script, `worker-src 'self' blob:`,
    `object-src 'none'`, `frame-ancestors 'none'`.
-4. The hosted origin allows the Cloudflare edge beacon explicitly
-   (`static.cloudflareinsights.com` script, `cloudflareinsights.com` connect).
-   The beacon is cookieless page-view analytics; project data never leaves the
-   machine.
+4. Nothing from another site may load, including the analytics beacon Cloudflare
+   injects at the edge. It was allowed until 2026-12-12; the policy now blocks it,
+   so "nothing leaves your machine" holds on the hosted build too.
 5. `tools/serve.mjs` serves the same CSP locally, and the browser suite fails on
    any CSP violation.
 

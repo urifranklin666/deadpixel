@@ -28,8 +28,8 @@ In scope:
 - the encrypted share service (`server/share/`): ciphertext handling, TTL,
   rate limits, delete tokens, and the static viewer sandbox
 
-Out of scope: denial of service through deliberately huge local files, browser
-zero-days, and the third-party Cloudflare beacon (report those upstream).
+Out of scope: denial of service through deliberately huge local files and
+browser zero-days (report those upstream).
 
 ## Design guarantees
 
